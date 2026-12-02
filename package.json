@@ -39,7 +39,7 @@
 	"homepage": "https://github.com/eXist-db/eXide#readme",
 	"devDependencies": {
 		"@commitlint/cli": "^21.2.4",
-		"@commitlint/config-conventional": "^21.2.4",
+		"@commitlint/config-conventional": "^21.3.0",
 		"@existdb/repo-xml-changelog-generator": "^2.0.2",
 		"@semantic-release/commit-analyzer": "^13.0.1",
 		"@semantic-release/exec": "^7.1.0",
