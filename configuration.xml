@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
+    <!--
+        execute-query: who may run a query from the editor, besides a dba.
+            "no"    nobody
+            "yes"   any user who is logged in, never guest
+        guest: "yes" lets guest open the editor without a login.
+    -->
     <restrictions execute-query="yes" guest="yes">
         <!-- 
             Disallow access to certain collections. When using this,

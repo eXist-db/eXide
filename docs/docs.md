@@ -206,7 +206,8 @@ within the eXide app collection:
 ```
 
 * The `execute-query=yes|no` attribute controls if non-dba users are allowed to execute XQuery code 
-from within eXide.
+from within eXide. `yes` allows it for any user who is logged in, but never for guest; before 3.5.6
+guest could run queries as well whenever `guest=yes`.
 * `guest=yes|no`: if set to "no", the default guest user will not be able to log in. eXide will
     thus always show a login window before the editor is loaded - unless you already provided credentials during
     a previous, still valid session.

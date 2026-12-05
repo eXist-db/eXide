@@ -32,11 +32,20 @@ declare function local:user-allowed($user as xs:string?) as xs:boolean {
     )
 };
 
+(:~
+ : May the user have the query executed which comes with the request?
+ :
+ : A dba always may. Other users may if execute-query is "yes" and they are
+ : logged in. Guest, and a request without a login, never may: that guest can
+ : open the editor (guest="yes") is not enough to run code on the server.
+ :)
 declare function local:query-execution-allowed($user as xs:string?, $is-dba as xs:boolean) as xs:boolean {
-    $is-dba or (
-        $local:config/restrictions/@execute-query = "yes" and
-        local:user-allowed($user)
-    )
+    let $logged-in := exists($user) and not($user = ('guest', 'nobody'))
+    return
+        $is-dba or (
+            $local:config/restrictions/@execute-query = "yes" and
+            $logged-in
+        )
 };
 
 let $user := local:get-user()

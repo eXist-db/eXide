@@ -39,6 +39,36 @@ describe('with guest=yes (default)', function() {
     })
 })
 
+// That guest can open the editor (guest="yes") does not let guest run code
+// on the server: execute-query="yes" means users who are logged in.
+describe('query execution with the default configuration', function () {
+    const run = () => cy.request({
+        method: 'POST',
+        url: '/eXide/execute',
+        form: true,
+        body: { qu: '1 + 1', output: 'adaptive' },
+        failOnStatusCode: false
+    })
+
+    it('refuses a query of guest', function () {
+        cy.setConf(true, true)
+        Cypress.session.clearAllSavedSessions()
+        cy.clearCookies()
+        run().then((res) => {
+            expect(res.status).not.to.eq(200)
+            expect(String(res.body)).not.to.contain('hits=')
+        })
+    })
+
+    it('runs a query of a user who is logged in', function () {
+        cy.loginXHR('admin', '')
+        run().then((res) => {
+            expect(res.status).to.eq(200)
+            expect(res.body).to.contain('hits="1"')
+        })
+    })
+})
+
 describe('with guest=no', function() {
     before(function () {
         cy.setConf(true, false);
