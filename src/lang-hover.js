@@ -17,6 +17,10 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { eXide, namespace } from "./namespace.js";
+import { ws } from "./ws-transport.js";
+import { XQueryUtils } from "./xquery-utils.js";
+
 /**
  * LSP hover tooltip for XQuery mode.
  *
@@ -24,36 +28,34 @@
  * when the user hovers over symbols. Fetches data from the server-side
  * lang:hover() function via /api/query/hover.
  */
-eXide.namespace("eXide.edit.LspHover");
+export const LspHover = (function () {
 
-eXide.edit.LspHover = (function () {
-
-    var hoverTooltip = CM6.hoverTooltip;
+    const hoverTooltip = CM6.hoverTooltip;
 
     function lspHoverSource(view, pos, side) {
         // Only hover in XQuery mode
-        var doc = eXide.app && eXide.app.getEditor && eXide.app.getEditor().getActiveDocument();
+        const doc = eXide.app && eXide.app.getEditor && eXide.app.getEditor().getActiveDocument();
         if (!doc || doc.getSyntax() !== "xquery") {
             return null;
         }
 
-        var line = view.state.doc.lineAt(pos);
-        var lineNumber = line.number - 1;  // 0-based for LSP
-        var column = pos - line.from;      // 0-based column
+        const line = view.state.doc.lineAt(pos);
+        const lineNumber = line.number - 1;  // 0-based for LSP
+        const column = pos - line.from;      // 0-based column
 
-        var code = view.state.doc.toString();
-        var basePath = "xmldb:exist://" + (doc.getBasePath ? doc.getBasePath() : "/db");
+        const code = view.state.doc.toString();
+        const basePath = `xmldb:exist://${doc.getBasePath ? doc.getBasePath() : "/db"}`;
 
         // Use WebSocket if available, otherwise HTTP
-        var dataPromise;
-        if (typeof eXide.ws !== "undefined" && eXide.ws.isConnected()) {
-            dataPromise = new Promise(function (resolve) {
-                eXide.ws.send("textDocument/hover", {
+        let dataPromise;
+        if (typeof ws !== "undefined" && ws.isConnected()) {
+            dataPromise = new Promise((resolve) => {
+                ws.send("textDocument/hover", {
                     textDocument: { uri: doc.getPath() || "untitled" },
                     position: { line: lineNumber, character: column },
                     // eXist-specific: send full query for stateless hover
                     query: code, base: basePath
-                }, function (result, err) {
+                }, (result, err) => {
                     resolve(err ? null : result);
                 });
             });
@@ -62,34 +64,34 @@ eXide.edit.LspHover = (function () {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    query: code, line: lineNumber, column: column, base: basePath
+                    query: code, line: lineNumber, column, base: basePath
                 })
             })
-            .then(function (response) {
+            .then((response) => {
                 if (!response.ok) return null;
                 return response.json();
             });
         }
 
         return dataPromise
-        .then(function (data) {
+        .then((data) => {
             if (!data || !data.contents) {
                 // Fallback: look up local function signature from AST
                 return localHoverFallback(view, pos, line, column);
             }
 
             // Find the word boundaries at the hover position for highlighting
-            var wordStart = pos;
-            var wordEnd = pos;
-            var text = line.text;
-            var col = column;
+            let wordStart = pos;
+            let wordEnd = pos;
+            const text = line.text;
+            let col = column;
 
             while (col > 0 && /[\w:\-$]/.test(text[col - 1])) {
                 col--;
                 wordStart--;
             }
             col = column;
-            while (col < text.length && /[\w:\-]/.test(text[col])) {
+            while (col < text.length && /[\w:-]/.test(text[col])) {
                 col++;
                 wordEnd++;
             }
@@ -98,29 +100,29 @@ eXide.edit.LspHover = (function () {
                 pos: wordStart,
                 end: wordEnd,
                 above: true,
-                create: function () {
-                    var dom = document.createElement("div");
+                create () {
+                    const dom = document.createElement("div");
                     dom.className = "cm-lang-hover";
 
-                    var sig = document.createElement("code");
+                    const sig = document.createElement("code");
                     sig.className = "cm-lang-hover-signature";
                     sig.textContent = data.contents.split("\n\n")[0];
                     dom.appendChild(sig);
 
                     // Documentation (after the signature)
-                    var parts = data.contents.split("\n\n");
+                    const parts = data.contents.split("\n\n");
                     if (parts.length > 1) {
-                        var desc = document.createElement("p");
+                        const desc = document.createElement("p");
                         desc.className = "cm-lang-hover-description";
                         desc.textContent = parts.slice(1).join("\n\n");
                         dom.appendChild(desc);
                     }
 
-                    return { dom: dom };
+                    return { dom };
                 }
             };
         })
-        .catch(function () {
+        .catch(() => {
             return null;
         });
     }
@@ -130,28 +132,28 @@ eXide.edit.LspHover = (function () {
      * when the server's lang:hover() returns nothing.
      */
     function localHoverFallback(view, pos, line, column) {
-        var doc = eXide.app.getEditor().getActiveDocument();
+        const doc = eXide.app.getEditor().getActiveDocument();
         if (!doc || !doc.ast) return null;
 
-        var lead = { line: line.number - 1, col: column };
-        var astNode = eXide.edit.XQueryUtils.findNode(doc.ast, lead);
+        const lead = { line: line.number - 1, col: column };
+        const astNode = XQueryUtils.findNode(doc.ast, lead);
         if (!astNode) return null;
 
         // Check if we're on a FunctionCall
-        var fcall = eXide.edit.XQueryUtils.findAncestor(astNode, "FunctionCall");
-        var funcName = null;
-        var arity = 0;
-        var signature = null;
+        const fcall = XQueryUtils.findAncestor(astNode, "FunctionCall");
+        let funcName = null;
+        let arity = 0;
+        let signature = null;
         if (fcall) {
-            var nameNode = eXide.edit.XQueryUtils.findChild(fcall, "EQName");
+            const nameNode = XQueryUtils.findChild(fcall, "EQName");
             if (nameNode) {
-                funcName = eXide.edit.XQueryUtils.getValue(nameNode);
+                funcName = XQueryUtils.getValue(nameNode);
                 arity = fcall.arity || 0;
                 // Search outline for matching function
-                for (var i = 0; i < doc.functions.length; i++) {
-                    var f = doc.functions[i];
+                for (let i = 0; i < doc.functions.length; i++) {
+                    const f = doc.functions[i];
                     if (f.type === "function" && f.name === funcName) {
-                        signature = f.signature || funcName + "#" + arity;
+                        signature = f.signature || `${funcName}#${arity}`;
                         break;
                     }
                 }
@@ -160,13 +162,13 @@ eXide.edit.LspHover = (function () {
 
         // Check if we're on a VarRef
         if (!funcName && !signature) {
-            var varRef = eXide.edit.XQueryUtils.findAncestor(astNode, ["VarRef", "VarName"]);
+            const varRef = XQueryUtils.findAncestor(astNode, ["VarRef", "VarName"]);
             if (varRef) {
-                var varEQName = eXide.edit.XQueryUtils.findChild(
+                const varEQName = XQueryUtils.findChild(
                     varRef.name === "VarRef" ? varRef : varRef, "EQName"
                 );
                 if (varEQName) {
-                    signature = "$" + eXide.edit.XQueryUtils.getValue(varEQName);
+                    signature = `$${XQueryUtils.getValue(varEQName)}`;
                 }
             }
         }
@@ -174,27 +176,27 @@ eXide.edit.LspHover = (function () {
         if (!funcName && !signature) return null;
 
         // Build word boundaries for tooltip positioning
-        var wordStart = pos;
-        var wordEnd = pos;
-        var text = line.text;
-        var col = column;
+        let wordStart = pos;
+        let wordEnd = pos;
+        const text = line.text;
+        let col = column;
         while (col > 0 && /[\w:\-$]/.test(text[col - 1])) { col--; wordStart--; }
         col = column;
-        while (col < text.length && /[\w:\-]/.test(text[col])) { col++; wordEnd++; }
+        while (col < text.length && /[\w:-]/.test(text[col])) { col++; wordEnd++; }
 
         // For prefixed function calls, fetch full docs from the server
         if (funcName && funcName.indexOf(":") !== -1) {
-            return fetch("api/editor/completions?" + new URLSearchParams({
+            return fetch(`api/editor/completions?${new URLSearchParams({
                 prefix: funcName,
-                signature: funcName + "#" + arity
-            }))
-            .then(function (r) { return r.json(); })
-            .then(function (items) {
-                var match = null;
+                signature: `${funcName}#${arity}`
+            })}`)
+            .then((r) => { return r.json(); })
+            .then((items) => {
+                let match = null;
                 if (items && items.length > 0) {
                     // Prefer exact arity match
-                    for (var j = 0; j < items.length; j++) {
-                        if (items[j].name === funcName + "#" + arity) {
+                    for (let j = 0; j < items.length; j++) {
+                        if (items[j].name === `${funcName}#${arity}`) {
                             match = items[j];
                             break;
                         }
@@ -207,38 +209,38 @@ eXide.edit.LspHover = (function () {
                     pos: wordStart,
                     end: wordEnd,
                     above: true,
-                    create: function () {
-                        var dom = document.createElement("div");
+                    create () {
+                        const dom = document.createElement("div");
                         dom.className = "cm-lang-hover";
-                        var sig = document.createElement("code");
+                        const sig = document.createElement("code");
                         sig.className = "cm-lang-hover-signature";
                         sig.textContent = match.text || funcName;
                         dom.appendChild(sig);
                         if (match.description) {
-                            var desc = document.createElement("p");
+                            const desc = document.createElement("p");
                             desc.className = "cm-lang-hover-description";
                             desc.textContent = match.description;
                             dom.appendChild(desc);
                         }
-                        return { dom: dom };
+                        return { dom };
                     }
                 };
             })
-            .catch(function () { return null; });
+            .catch(() => { return null; });
         }
 
         return {
             pos: wordStart,
             end: wordEnd,
             above: true,
-            create: function () {
-                var dom = document.createElement("div");
+            create () {
+                const dom = document.createElement("div");
                 dom.className = "cm-lang-hover";
-                var sig = document.createElement("code");
+                const sig = document.createElement("code");
                 sig.className = "cm-lang-hover-signature";
                 sig.textContent = signature || funcName;
                 dom.appendChild(sig);
-                return { dom: dom };
+                return { dom };
             }
         };
     }
@@ -248,6 +250,9 @@ eXide.edit.LspHover = (function () {
     }
 
     return {
-        extension: extension
+        extension
     };
 }());
+
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.edit").LspHover = LspHover;

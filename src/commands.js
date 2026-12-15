@@ -16,23 +16,24 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-eXide.namespace("eXide.edit.commands");
+
+import { eXide, namespace } from "./namespace.js";
 
 /**
  * Register editor commands via CM6 keymap.
  */
-eXide.edit.commands = (function () {
+export const commands = (function () {
 
-    var isMac = /Mac/.test(navigator.platform);
-    var bindings = {};
-    var commandList = [];
+    const isMac = /Mac/.test(navigator.platform);
+    const bindings = {};
+    const commandList = [];
 
     /**
      * Convert CM6 key string to platform-native display string for menus.
      */
     function displayKey(cm6Key) {
         if (!cm6Key) return "";
-        var str = cm6Key
+        const str = cm6Key
             .replace(/ArrowLeft/g, "←")
             .replace(/ArrowRight/g, "→")
             .replace(/ArrowUp/g, "↑")
@@ -61,14 +62,14 @@ eXide.edit.commands = (function () {
 
     function getKeyBinding(bindingsObj, name) {
         if (!bindingsObj || !bindingsObj[name]) return null;
-        var entry = bindingsObj[name];
+        const entry = bindingsObj[name];
         if (isMac) {
             return entry.mac || entry.key;
         }
         return entry.key;
     }
 
-    var nameLabels = {
+    const nameLabels = {
         undo: "Undo", redo: "Redo", gotoLine: "Go to Line",
         historyBack: "Go to Last Edit", fold: "Fold", unfold: "Unfold",
         saveDocument: "Save", runQuery: "Eval", runQueryOrApp: "Run",
@@ -93,15 +94,15 @@ eXide.edit.commands = (function () {
     function humanName(id) {
         if (nameLabels[id]) return nameLabels[id];
         // gotoTab1 → "Go to Tab 1"
-        var tabMatch = id.match(/^gotoTab(\d)$/);
-        if (tabMatch) return "Go to Tab " + tabMatch[1];
+        const tabMatch = id.match(/^gotoTab(\d)$/);
+        if (tabMatch) return `Go to Tab ${tabMatch[1]}`;
         // fallback: camelCase → "Camel Case"
         return id.replace(/([a-z])([A-Z])/g, "$1 $2")
-                  .replace(/^./, function(c) { return c.toUpperCase(); });
+                  .replace(/^./, (c) => { return c.toUpperCase(); });
     }
 
     function addCommand(name, key, exec) {
-        var cmd = { name: name, key: key, exec: exec };
+        const cmd = { name, key, exec };
         commandList.push(cmd);
         if (key) {
             bindings[name] = key;
@@ -110,162 +111,162 @@ eXide.edit.commands = (function () {
 
     return {
 
-        init: function (parent) {
+        init (parent) {
             // Synchronous load — keybindings must be configured before editor is interactive
-            var xhr = new XMLHttpRequest();
+            const xhr = new XMLHttpRequest();
             xhr.open("GET", "keybindings.js", false);
             xhr.send();
             if (xhr.status === 200) {
-                var kb = JSON.parse(xhr.responseText);
+                const kb = JSON.parse(xhr.responseText);
                 (function() {
                     // Display-only entries for built-in CM6 commands (no exec — handled by CM6)
                     addCommand("undo", getKeyBinding(kb, "undo"), null);
                     addCommand("redo", getKeyBinding(kb, "redo"), null);
 
-                    addCommand("gotoLine", getKeyBinding(kb, "gotoLine"), function() {
+                    addCommand("gotoLine", getKeyBinding(kb, "gotoLine"), () => {
                         parent.gotoLine();
                         return true;
                     });
-                    addCommand("historyBack", getKeyBinding(kb, "historyBack"), function() {
+                    addCommand("historyBack", getKeyBinding(kb, "historyBack"), () => {
                         parent.historyBack();
                         return true;
                     });
-                    addCommand("toggleDiagnostics", getKeyBinding(kb, "toggleDiagnostics"), function() {
+                    addCommand("toggleDiagnostics", getKeyBinding(kb, "toggleDiagnostics"), () => {
                         parent.toggleDiagnostics();
                         return true;
                     });
-                    addCommand("fold", getKeyBinding(kb, "fold"), function(view) {
+                    addCommand("fold", getKeyBinding(kb, "fold"), (view) => {
                         // CM6 fold is handled by foldKeymap
                         return false;
                     });
-                    addCommand("saveDocument", getKeyBinding(kb, "saveDocument"), function() {
+                    addCommand("saveDocument", getKeyBinding(kb, "saveDocument"), () => {
                         eXide.app.saveDocument();
                         return true;
                     });
-                    addCommand("runQuery", getKeyBinding(kb, "runQuery"), function() {
+                    addCommand("runQuery", getKeyBinding(kb, "runQuery"), () => {
                         eXide.app.runQuery();
                         return true;
                     });
-                    addCommand("runQueryOrApp", getKeyBinding(kb, "runQueryOrApp"), function() {
+                    addCommand("runQueryOrApp", getKeyBinding(kb, "runQueryOrApp"), () => {
                         eXide.app.runAppOrQuery();
                         return true;
                     });
-                    addCommand("openDocument", getKeyBinding(kb, "openDocument"), function() {
+                    addCommand("openDocument", getKeyBinding(kb, "openDocument"), () => {
                         eXide.app.openDocument();
                         return true;
                     });
-                    addCommand("newDocumentFromTemplate", getKeyBinding(kb, "newDocumentFromTemplate"), function() {
+                    addCommand("newDocumentFromTemplate", getKeyBinding(kb, "newDocumentFromTemplate"), () => {
                         eXide.app.newDocumentFromTemplate();
                         return true;
                     });
-                    addCommand("closeDocument", getKeyBinding(kb, "closeDocument"), function() {
+                    addCommand("closeDocument", getKeyBinding(kb, "closeDocument"), () => {
                         eXide.app.closeDocument();
                         return true;
                     });
-                    addCommand("closeAll", getKeyBinding(kb, "closeAll"), function() {
+                    addCommand("closeAll", getKeyBinding(kb, "closeAll"), () => {
                         eXide.app.closeAll();
                         return true;
                     });
-                    addCommand("autocomplete", getKeyBinding(kb, "autocomplete"), function(view) {
+                    addCommand("autocomplete", getKeyBinding(kb, "autocomplete"), (view) => {
                         CM6.startCompletion(view);
                         return true;
                     });
-                    addCommand("nextTab", getKeyBinding(kb, "nextTab"), function() {
+                    addCommand("nextTab", getKeyBinding(kb, "nextTab"), () => {
                         parent.nextTab();
                         return true;
                     });
-                    addCommand("previousTab", getKeyBinding(kb, "previousTab"), function() {
+                    addCommand("previousTab", getKeyBinding(kb, "previousTab"), () => {
                         parent.previousTab();
                         return true;
                     });
-                    addCommand("xquery-format", getKeyBinding(kb, "xqueryFormat"), function() {
+                    addCommand("xquery-format", getKeyBinding(kb, "xqueryFormat"), () => {
                         parent.exec("format");
                         return true;
                     });
-                    addCommand("functionDoc", getKeyBinding(kb, "functionDoc"), function() {
+                    addCommand("functionDoc", getKeyBinding(kb, "functionDoc"), () => {
                         parent.exec("showFunctionDoc");
                         return true;
                     });
-                    addCommand("gotoDefinition", getKeyBinding(kb, "gotoDefinition"), function() {
+                    addCommand("gotoDefinition", getKeyBinding(kb, "gotoDefinition"), () => {
                         parent.exec("gotoDefinition");
                         return true;
                     });
-                    addCommand("findReferences", getKeyBinding(kb, "findReferences"), function() {
+                    addCommand("findReferences", getKeyBinding(kb, "findReferences"), () => {
                         parent.exec("findReferences");
                         return true;
                     });
-                    addCommand("gotoSymbol", getKeyBinding(kb, "gotoSymbol"), function() {
+                    addCommand("gotoSymbol", getKeyBinding(kb, "gotoSymbol"), () => {
                         parent.exec("gotoSymbol");
                         return true;
                     });
-                    addCommand("searchReplace", getKeyBinding(kb, "searchReplace"), function() {
+                    addCommand("searchReplace", getKeyBinding(kb, "searchReplace"), () => {
                         parent.search.open();
                         return true;
                     });
-                    addCommand("escape", getKeyBinding(kb, "escape"), function() {
-                        var doc = parent.getActiveDocument();
+                    addCommand("escape", getKeyBinding(kb, "escape"), () => {
+                        const doc = parent.getActiveDocument();
                         doc.template = null;
-                        var head = parent.editor.state.selection.main.head;
+                        const head = parent.editor.state.selection.main.head;
                         parent.editor.dispatch({ selection: { anchor: head } });
                         return true;
                     });
-                    addCommand("dbManager", getKeyBinding(kb, "dbManager"), function() {
+                    addCommand("dbManager", getKeyBinding(kb, "dbManager"), () => {
                         eXide.app.manage();
                         return true;
                     });
-                    addCommand("toggleComment", getKeyBinding(kb, "toggleComment"), function(view) {
+                    addCommand("toggleComment", getKeyBinding(kb, "toggleComment"), (view) => {
                         CM6.toggleComment(view);
                         return true;
                     });
-                    addCommand("synchronize", getKeyBinding(kb, "synchronize"), function() {
+                    addCommand("synchronize", getKeyBinding(kb, "synchronize"), () => {
                         eXide.app.synchronize();
                         return true;
                     });
-                    addCommand("preferences", getKeyBinding(kb, "preferences"), function() {
+                    addCommand("preferences", getKeyBinding(kb, "preferences"), () => {
                         eXide.app.showPreferences();
                         return true;
                     });
-                    addCommand("openApp", getKeyBinding(kb, "openApp"), function() {
+                    addCommand("openApp", getKeyBinding(kb, "openApp"), () => {
                         eXide.app.openApp();
                         return true;
                     });
-                    addCommand("quickfix", getKeyBinding(kb, "quickfix"), function() {
+                    addCommand("quickfix", getKeyBinding(kb, "quickfix"), () => {
                         parent.exec("quickFix");
                         return true;
                     });
-                    addCommand("expandSelection", getKeyBinding(kb, "expandSelection"), function() {
+                    addCommand("expandSelection", getKeyBinding(kb, "expandSelection"), () => {
                         parent.exec("expandSelection");
                         return true;
                     });
-                    addCommand("renameSymbol", getKeyBinding(kb, "renameSymbol"), function() {
+                    addCommand("renameSymbol", getKeyBinding(kb, "renameSymbol"), () => {
                         parent.exec("rename");
                         return true;
                     });
-                    addCommand("removeTags", getKeyBinding(kb, "removeTags"), function() {
+                    addCommand("removeTags", getKeyBinding(kb, "removeTags"), () => {
                         parent.exec("removeTags");
                         return true;
                     });
-                    addCommand("extractFunction", getKeyBinding(kb, "extractFunction"), function() {
+                    addCommand("extractFunction", getKeyBinding(kb, "extractFunction"), () => {
                         parent.exec("extractFunction");
                         return true;
                     });
-                    addCommand("extractVariable", getKeyBinding(kb, "extractVariable"), function() {
+                    addCommand("extractVariable", getKeyBinding(kb, "extractVariable"), () => {
                         parent.exec("extractVariable");
                         return true;
                     });
-                    addCommand("openTab", getKeyBinding(kb, "openTab"), function() {
+                    addCommand("openTab", getKeyBinding(kb, "openTab"), () => {
                         parent.selectTab();
                         return true;
                     });
-                    addCommand("toggleQueryResults", getKeyBinding(kb, "toggleQueryResults"), function() {
+                    addCommand("toggleQueryResults", getKeyBinding(kb, "toggleQueryResults"), () => {
                         eXide.app.toggleResultsPanel();
                         return true;
                     });
-                    addCommand("commandPalette", getKeyBinding(kb, "commandPalette"), function() {
+                    addCommand("commandPalette", getKeyBinding(kb, "commandPalette"), () => {
                         eXide.app.getMenu().commandPalette();
                         return true;
                     });
-                    addCommand("findFiles", getKeyBinding(kb, "findFiles"), function() {
+                    addCommand("findFiles", getKeyBinding(kb, "findFiles"), () => {
                         eXide.app.findFiles();
                         return true;
                     });
@@ -277,15 +278,15 @@ eXide.edit.commands = (function () {
                         };
                     }
 
-                    for (var i = 1; i < 10; i++) {
-                        var tab = i;
-                        addCommand("gotoTab" + tab, getKeyBinding(kb, "gotoTab" + tab), createExec(tab));
+                    for (let i = 1; i < 10; i++) {
+                        const tab = i;
+                        addCommand(`gotoTab${tab}`, getKeyBinding(kb, `gotoTab${tab}`), createExec(tab));
                     }
 
                     // Build CM6 keymap from collected commands
-                    var keymapEntries = [];
-                    for (var j = 0; j < commandList.length; j++) {
-                        var cmd = commandList[j];
+                    const keymapEntries = [];
+                    for (let j = 0; j < commandList.length; j++) {
+                        const cmd = commandList[j];
                         if (cmd.key && cmd.exec) {
                             keymapEntries.push({
                                 key: cmd.key,
@@ -305,20 +306,20 @@ eXide.edit.commands = (function () {
             }
         },
 
-        help: function (container, editor) {
-            var el = typeof container === "string" ? document.querySelector(container) : container;
-            var tbody = el.querySelector("#keybindings tbody");
+        help (container, editor) {
+            const el = typeof container === "string" ? document.querySelector(container) : container;
+            const tbody = el.querySelector("#keybindings tbody");
             if (!tbody) return;
             tbody.innerHTML = "";
-            for (var i = 0; i < commandList.length; i++) {
-                var cmd = commandList[i];
-                var tr = document.createElement("tr");
-                var td = document.createElement("td");
+            for (let i = 0; i < commandList.length; i++) {
+                const cmd = commandList[i];
+                const tr = document.createElement("tr");
+                let td = document.createElement("td");
                 td.textContent = humanName(cmd.name);
                 tr.appendChild(td);
                 td = document.createElement("td");
                 if (cmd.key) {
-                    var span = document.createElement("span");
+                    const span = document.createElement("span");
                     span.className = "shortcut";
                     span.textContent = displayKey(cmd.key);
                     td.appendChild(span);
@@ -327,25 +328,28 @@ eXide.edit.commands = (function () {
                 tbody.appendChild(tr);
             }
             // Wire filter input
-            var filterInput = el.querySelector("#keybindings-filter");
+            const filterInput = el.querySelector("#keybindings-filter");
             if (filterInput) {
-                var newInput = filterInput.cloneNode(true);
+                const newInput = filterInput.cloneNode(true);
                 filterInput.parentNode.replaceChild(newInput, filterInput);
                 newInput.value = "";
                 newInput.addEventListener("input", function() {
-                    var q = this.value.trim().toLowerCase();
-                    var trs = tbody.querySelectorAll("tr");
-                    trs.forEach(function(tr) {
-                        var text = tr.textContent.toLowerCase();
+                    const q = this.value.trim().toLowerCase();
+                    const trs = tbody.querySelectorAll("tr");
+                    trs.forEach((tr) => {
+                        const text = tr.textContent.toLowerCase();
                         tr.style.display = (!q || text.indexOf(q) >= 0) ? "" : "none";
                     });
                 });
             }
         },
 
-        getShortcut: function(key) {
+        getShortcut(key) {
             return displayKey(bindings[key]);
         }
 
     };
 }());
+
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.edit").commands = commands;

@@ -16,40 +16,34 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-eXide.namespace("eXide.edit.CssModeHelper");
+
+import { namespace } from "./namespace.js";
+import { Document } from "./document.js";
+import { editorUtils } from "./editor-utils.js";
+import { ModeHelper } from "./mode-helper.js";
+import { QuickPicker } from "./quick-picker.js";
 
 /**
  * CSS specific helper methods.
  */
-eXide.edit.CssModeHelper = (function () {
-
-    Constr = function(editor) {
-        this.parent = editor;
-        this.editor = this.parent.editor;
-        this.addCommand("locate", this.locate);
-        this.addCommand("gotoSymbol", this.gotoSymbol);
-        this.addCommand("format", this.format);
-    };
-
-    eXide.util.oop.inherit(Constr, eXide.edit.ModeHelper);
-
-    Constr.prototype.createOutline = function(doc, onComplete) {
-        var state = this.editor.state;
-        var tree = CM6.ensureSyntaxTree(state, state.doc.length, 5000) || CM6.syntaxTree(state);
+export class CssModeHelper extends ModeHelper {
+    createOutline(doc, onComplete) {
+        const state = this.editor.state;
+        const tree = CM6.ensureSyntaxTree(state, state.doc.length, 5000) || CM6.syntaxTree(state);
         tree.iterate({
-            enter: function(node) {
+            enter(node) {
                 if (node.name === "RuleSet") {
-                    var blockStart = node.to;
-                    var child = node.node.firstChild;
+                    let blockStart = node.to;
+                    let child = node.node.firstChild;
                     while (child) {
                         if (child.name === "Block") { blockStart = child.from; break; }
                         child = child.nextSibling;
                     }
-                    var selector = state.sliceDoc(node.from, blockStart).trim();
+                    const selector = state.sliceDoc(node.from, blockStart).trim();
                     if (selector) {
-                        var line = state.doc.lineAt(node.from);
+                        const line = state.doc.lineAt(node.from);
                         doc.functions.push({
-                            type: eXide.edit.Document.TYPE_FUNCTION,
+                            type: Document.TYPE_FUNCTION,
                             name: selector,
                             source: doc.getPath(),
                             signature: selector,
@@ -62,13 +56,13 @@ eXide.edit.CssModeHelper = (function () {
                     return false;
                 }
                 if (node.name === "MediaStatement" || node.name === "KeyframesStatement") {
-                    var text = state.sliceDoc(node.from, node.to);
-                    var braceIdx = text.indexOf("{");
+                    let text = state.sliceDoc(node.from, node.to);
+                    const braceIdx = text.indexOf("{");
                     if (braceIdx >= 0) text = text.substring(0, braceIdx).trim();
-                    if (text.length > 60) text = text.substring(0, 60) + "…";
-                    var line = state.doc.lineAt(node.from);
+                    if (text.length > 60) text = `${text.substring(0, 60)}…`;
+                    const line = state.doc.lineAt(node.from);
                     doc.functions.push({
-                        type: eXide.edit.Document.TYPE_FUNCTION,
+                        type: Document.TYPE_FUNCTION,
                         name: text,
                         source: doc.getPath(),
                         signature: text,
@@ -82,12 +76,12 @@ eXide.edit.CssModeHelper = (function () {
         });
         this.collectErrors(doc);
         if (onComplete) onComplete(doc);
-    };
+    }
 
-    Constr.prototype.gotoSymbol = function(doc) {
-        var self = this;
-        var items = [];
-        for (var i = 0; i < doc.functions.length; i++) {
+    gotoSymbol(doc) {
+        const self = this;
+        const items = [];
+        for (let i = 0; i < doc.functions.length; i++) {
             if (doc.functions[i].name !== "") {
                 items.push({
                     label: doc.functions[i].name,
@@ -98,14 +92,15 @@ eXide.edit.CssModeHelper = (function () {
             }
         }
         if (items.length > 0) {
-            eXide.util.QuickPicker.show(items, function (selected) {
+            QuickPicker.show(items, (selected) => {
                 if (selected) {
                     self.parent.history.push(doc.getPath(), doc.getCurrentLine());
                     editorUtils.gotoLine(self.editor, selected.row + 1);
                 }
             }, { placeholder: "Go to symbol\u2026", parentEditor: self.editor });
         }
-    };
+    }
+}
 
-    return Constr;
-}());
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.edit").CssModeHelper = CssModeHelper;

@@ -16,20 +16,17 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-eXide.namespace("eXide.edit.Visitor");
+
+import { namespace } from "./namespace.js";
 
 /**
  * XQuery specific helper methods.
  */
-eXide.edit.Visitor = (function () {
-
-    Constr = function() {
-    };
-    
-    Constr.prototype.visit = function(node, handler) {
+export class Visitor {
+    visit(node, handler) {
         if (node) {
-            var name = node.name;
-            var skip = false;
+            const name = node.name;
+            let skip = false;
             
             if (typeof this[name] === "function") skip = this[name](node) === true ? true : false;
             
@@ -37,12 +34,12 @@ eXide.edit.Visitor = (function () {
                 this.visitChildren(node, handler);
             }
         }
-    };
+    }
 
-    Constr.prototype.visitChildren = function(node, handler) {
+    visitChildren(node, handler) {
         if (node) {
-            for (var i = 0; i < node.children.length; i++) {
-                var child = node.children[i];
+            for (let i = 0; i < node.children.length; i++) {
+                const child = node.children[i];
                 if (handler !== undefined && typeof handler[child.name] === "function") {
                     handler[child.name](child);
                 } else {
@@ -50,7 +47,8 @@ eXide.edit.Visitor = (function () {
                 }
             }
         }
-    };
-    
-    return Constr;
-}());
+    }
+}
+
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.edit").Visitor = Visitor;

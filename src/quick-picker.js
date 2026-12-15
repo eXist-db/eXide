@@ -17,6 +17,8 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { namespace } from "./namespace.js";
+
 /**
  * QuickPicker — modal selection dialog replacing eXide.util.Popup.
  *
@@ -36,19 +38,17 @@
  * callback(selected): called with the selected item, or null if cancelled
  * options: { title, placeholder, parentEditor }
  */
-eXide.namespace("eXide.util.QuickPicker");
+export const QuickPicker = (function () {
 
-eXide.util.QuickPicker = (function () {
-
-    var dialog = null;
-    var filterInput = null;
-    var listEl = null;
-    var detailPane = null;
-    var items = [];
-    var filteredItems = [];
-    var selectedIndex = 0;
-    var onSelect = null;
-    var parentEditor = null;
+    let dialog = null;
+    let filterInput = null;
+    let listEl = null;
+    let detailPane = null;
+    let items = [];
+    let filteredItems = [];
+    let selectedIndex = 0;
+    let onSelect = null;
+    let parentEditor = null;
 
     function ensureDOM() {
         if (dialog) return;
@@ -73,17 +73,17 @@ eXide.util.QuickPicker = (function () {
         dialog.querySelector(".quick-picker-close").addEventListener("click", cancel);
 
         // Drag support via title bar
-        var titleBar = dialog.querySelector(".quick-picker-titlebar");
+        const titleBar = dialog.querySelector(".quick-picker-titlebar");
         titleBar.style.cursor = "move";
-        var dragState = null;
-        titleBar.addEventListener("mousedown", function(e) {
+        let dragState = null;
+        titleBar.addEventListener("mousedown", (e) => {
             if (e.target.classList.contains("quick-picker-close")) return;
             e.preventDefault();
             dragState = { startX: e.clientX, startY: e.clientY, origLeft: dialog.offsetLeft, origTop: dialog.offsetTop };
             function onMove(e) {
                 if (!dragState) return;
-                dialog.style.left = (dragState.origLeft + e.clientX - dragState.startX) + "px";
-                dialog.style.top = (dragState.origTop + e.clientY - dragState.startY) + "px";
+                dialog.style.left = `${dragState.origLeft + e.clientX - dragState.startX}px`;
+                dialog.style.top = `${dragState.origTop + e.clientY - dragState.startY}px`;
                 dialog.style.transform = "none";
             }
             function onUp() {
@@ -99,11 +99,11 @@ eXide.util.QuickPicker = (function () {
         listEl = dialog.querySelector(".quick-picker-list");
         detailPane = dialog.querySelector(".quick-picker-detail");
 
-        filterInput.addEventListener("input", function () {
+        filterInput.addEventListener("input", () => {
             applyFilter(filterInput.value);
         });
 
-        dialog.addEventListener("keydown", function (ev) {
+        dialog.addEventListener("keydown", (ev) => {
             if (ev.key === "ArrowDown") {
                 ev.preventDefault();
                 moveSelection(1);
@@ -119,20 +119,20 @@ eXide.util.QuickPicker = (function () {
             }
         });
 
-        dialog.addEventListener("close", function () {
+        dialog.addEventListener("close", () => {
             // Browser-initiated close (e.g. Escape on <dialog>)
             if (onSelect) {
-                var cb = onSelect;
+                const cb = onSelect;
                 onSelect = null;
                 cb(null);
             }
             returnFocus();
         });
 
-        listEl.addEventListener("click", function (ev) {
-            var li = ev.target.closest("li");
+        listEl.addEventListener("click", (ev) => {
+            const li = ev.target.closest("li");
             if (!li) return;
-            var idx = Array.prototype.indexOf.call(listEl.children, li);
+            const idx = Array.prototype.indexOf.call(listEl.children, li);
             if (idx >= 0) {
                 selectedIndex = idx;
                 renderSelection();
@@ -145,9 +145,9 @@ eXide.util.QuickPicker = (function () {
         options = options || {};
         ensureDOM();
 
-        items = (itemsIn || []).slice().sort(function (a, b) {
-            var la = Array.isArray(a.label) ? a.label[0] : a.label;
-            var lb = Array.isArray(b.label) ? b.label[0] : b.label;
+        items = (itemsIn || []).slice().sort((a, b) => {
+            const la = Array.isArray(a.label) ? a.label[0] : a.label;
+            const lb = Array.isArray(b.label) ? b.label[0] : b.label;
             return la < lb ? -1 : la > lb ? 1 : 0;
         });
         filteredItems = items;
@@ -158,7 +158,7 @@ eXide.util.QuickPicker = (function () {
         if (options.placeholder) filterInput.placeholder = options.placeholder;
         else filterInput.placeholder = "Type to filter\u2026";
 
-        var titleEl = dialog.querySelector(".quick-picker-title");
+        const titleEl = dialog.querySelector(".quick-picker-title");
         titleEl.textContent = options.title || "";
 
         // Reset position for each open
@@ -176,9 +176,9 @@ eXide.util.QuickPicker = (function () {
         if (!text) {
             filteredItems = items;
         } else {
-            var regex = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-            filteredItems = items.filter(function (item) {
-                var label = Array.isArray(item.label) ? item.label.join(" ") : item.label;
+            const regex = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+            filteredItems = items.filter((item) => {
+                const label = Array.isArray(item.label) ? item.label.join(" ") : item.label;
                 return regex.test(label);
             });
         }
@@ -188,27 +188,27 @@ eXide.util.QuickPicker = (function () {
 
     function renderList() {
         listEl.innerHTML = "";
-        for (var i = 0; i < filteredItems.length; i++) {
-            var item = filteredItems[i];
-            var li = document.createElement("li");
+        for (let i = 0; i < filteredItems.length; i++) {
+            const item = filteredItems[i];
+            const li = document.createElement("li");
             li.setAttribute("role", "option");
 
             if (Array.isArray(item.label)) {
-                for (var j = 0; j < item.label.length; j++) {
-                    var span = document.createElement("span");
+                for (let j = 0; j < item.label.length; j++) {
+                    const span = document.createElement("span");
                     span.className = j === 0 ? "quick-picker-label" : "quick-picker-shortcut";
                     span.textContent = item.label[j];
                     li.appendChild(span);
                 }
             } else {
-                var span = document.createElement("span");
+                const span = document.createElement("span");
                 span.className = "quick-picker-label";
                 span.textContent = item.label;
                 li.appendChild(span);
             }
 
             if (item.detail) {
-                var detail = document.createElement("span");
+                const detail = document.createElement("span");
                 detail.className = "quick-picker-item-detail";
                 detail.textContent = item.detail;
                 li.appendChild(detail);
@@ -221,18 +221,18 @@ eXide.util.QuickPicker = (function () {
     }
 
     function renderSelection() {
-        var lis = listEl.querySelectorAll("li");
-        for (var i = 0; i < lis.length; i++) {
+        const lis = listEl.querySelectorAll("li");
+        for (let i = 0; i < lis.length; i++) {
             lis[i].classList.toggle("selected", i === selectedIndex);
         }
         // Scroll selected into view
-        var sel = listEl.querySelector("li.selected");
+        const sel = listEl.querySelector("li.selected");
         if (sel) sel.scrollIntoView({ block: "nearest" });
         updateDetail();
     }
 
     function updateDetail() {
-        var item = filteredItems[selectedIndex];
+        const item = filteredItems[selectedIndex];
         if (item && item.tooltip) {
             detailPane.innerHTML = item.tooltip;
             detailPane.classList.add("visible");
@@ -249,8 +249,8 @@ eXide.util.QuickPicker = (function () {
     }
 
     function confirm() {
-        var selected = filteredItems[selectedIndex] || null;
-        var cb = onSelect;
+        const selected = filteredItems[selectedIndex] || null;
+        const cb = onSelect;
         onSelect = null;
         if (dialog.hasAttribute("open")) dialog.close();
         returnFocus();
@@ -258,7 +258,7 @@ eXide.util.QuickPicker = (function () {
     }
 
     function cancel() {
-        var cb = onSelect;
+        const cb = onSelect;
         onSelect = null;
         if (dialog.hasAttribute("open")) dialog.close();
         returnFocus();
@@ -272,6 +272,9 @@ eXide.util.QuickPicker = (function () {
     }
 
     return {
-        show: show
+        show
     };
 }());
+
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.util").QuickPicker = QuickPicker;

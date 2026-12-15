@@ -1,48 +1,46 @@
-eXide.namespace("eXide.app.FlexboxSplitter");
+import { eXide, namespace } from "./namespace.js";
+import { Sender } from "./events.js";
 
-eXide.app.FlexboxSplitter = (function () {
-
-    Constr = function(layout, resizable, region, min, preferred) {
-        var self = this;
+export class FlexboxSplitter extends Sender {
+    constructor(layout, resizable, region, min, preferred) {
+        super();
+        const self = this;
         self.el = document.querySelector(resizable);
-        self.isHorizontal = region == "west" || region == "east";
+        self.isHorizontal = region === "west" || region === "east";
         self.min = min;
-        var splitter = self.el.querySelector(".resize-handle");
-        var toggle = splitter.querySelector("span");
-        var container = self.el.closest(".layout");
+        const splitter = self.el.querySelector(".resize-handle");
 
         self.prevSize = preferred;
-        var hasMoved = false;
+        let hasMoved = false;
+        let pos;
 
         function onMouseMove(e) {
-            var current = (self.isHorizontal ? e.pageX : e.pageY);
-            var diff = (pos - current);
+            const current = (self.isHorizontal ? e.pageX : e.pageY);
+            const diff = (pos - current);
             hasMoved = hasMoved || diff !== 0;
             pos = current;
             if (hasMoved) {
                 if (self.isHorizontal) {
-                    var w = self.el.offsetWidth;
-                    var d = region == "west" ? -diff : diff;
+                    const w = self.el.offsetWidth;
+                    const d = region === "west" ? -diff : diff;
                     if ((w < min && d > 0) || w + d >= min) {
-                        self.el.style.width = (w + d) + "px";
-                        self.el.style.minWidth = (w + d) + "px";
+                        self.el.style.width = `${w + d}px`;
+                        self.el.style.minWidth = `${w + d}px`;
                     }
                 } else {
-                    var h = self.el.offsetHeight;
+                    const h = self.el.offsetHeight;
                     if ((h < min && diff > 0) || h + diff >= min) {
-                        self.el.style.height = (h + diff) + "px";
+                        self.el.style.height = `${h + diff}px`;
                     }
                 }
                 layout.resize();
             }
         }
 
-        var pos;
-
         function togglePanel() {
-            var isMinimized = splitter.classList.contains("minimized");
+            const isMinimized = splitter.classList.contains("minimized");
             if (isMinimized) {
-                var size = self.prevSize > self.min ? self.prevSize : self.min;
+                const size = self.prevSize > self.min ? self.prevSize : self.min;
                 self.setSize(size);
             } else {
                 self.prevSize = self.isHorizontal ? self.el.offsetWidth : self.el.offsetHeight;
@@ -60,7 +58,7 @@ eXide.app.FlexboxSplitter = (function () {
             self.$triggerEvent("afterResize");
         }
 
-        splitter.addEventListener("mousedown", function(e) {
+        splitter.addEventListener("mousedown", (e) => {
             e.preventDefault();
             pos = (self.isHorizontal ? e.pageX : e.pageY);
             hasMoved = false;
@@ -68,23 +66,16 @@ eXide.app.FlexboxSplitter = (function () {
             document.addEventListener("mousemove", onMouseMove);
             document.addEventListener("mouseup", onMouseUp);
         });
-    };
-
-    // Extend eXide.events.Sender for event support
-    eXide.util.oop.inherit(Constr, eXide.events.Sender);
-
-    function isHidden(el) {
-        return el.style.display === "none" || el.offsetParent === null;
     }
 
-    Constr.prototype.getSize = function() {
+    getSize() {
         if (isHidden(this.el)) {
             return 0;
         }
         return this.isHorizontal ? this.el.offsetWidth : this.el.offsetHeight;
-    };
+    }
 
-    Constr.prototype.setSize = function(size, preferred) {
+    setSize(size, preferred) {
         if (preferred) {
             this.prevSize = preferred;
         }
@@ -93,14 +84,14 @@ eXide.app.FlexboxSplitter = (function () {
             return;
         }
         if (this.isHorizontal) {
-            this.el.style.width = size + "px";
-            this.el.style.minWidth = size + "px";
+            this.el.style.width = `${size}px`;
+            this.el.style.minWidth = `${size}px`;
         } else {
-            this.el.style.height = size + "px";
+            this.el.style.height = `${size}px`;
         }
 
         // Find the splitter element (may have either class)
-        var splitter = this.el.querySelector(".resize-handle") ||
+        const splitter = this.el.querySelector(".resize-handle") ||
                        this.el.querySelector(".minimized");
 
         if (size <= 10) {
@@ -108,7 +99,7 @@ eXide.app.FlexboxSplitter = (function () {
                 splitter.classList.add("minimized");
                 splitter.classList.remove("resize-handle");
             }
-            Array.prototype.forEach.call(this.el.children, function(child) {
+            Array.prototype.forEach.call(this.el.children, (child) => {
                 if (!child.classList.contains("minimized")) child.style.display = "none";
             });
         } else {
@@ -117,108 +108,109 @@ eXide.app.FlexboxSplitter = (function () {
                 splitter.classList.add("resize-handle");
                 splitter.classList.remove("minimized");
             }
-            Array.prototype.forEach.call(this.el.children, function(child) {
+            Array.prototype.forEach.call(this.el.children, (child) => {
                 child.style.display = "";
             });
         }
         if (isHidden(this.el)) {
             this.el.style.display = "";
         }
-    };
+    }
 
-    Constr.prototype.hide = function() {
+    hide() {
         this.prevSize = this.isHorizontal ? this.el.offsetWidth : this.el.offsetHeight;
         this.el.style.display = "none";
-    };
+    }
 
-    Constr.prototype.show = function(resize) {
+    show(resize) {
         if (isHidden(this.el)) {
             this.el.style.display = "";
-            var size = this.prevSize > this.min ? this.prevSize : this.min;
+            const size = this.prevSize > this.min ? this.prevSize : this.min;
             this.setSize(size);
         } else if (resize && this.el.querySelector(".minimized")) {
-            var size = this.prevSize > this.min ? this.prevSize : this.min;
+            const size = this.prevSize > this.min ? this.prevSize : this.min;
             this.setSize(size);
         }
-    };
+    }
 
-    Constr.prototype.toggle = function() {
+    toggle() {
         if (isHidden(this.el)) {
             this.show();
         } else {
             this.hide();
         }
-    };
+    }
+}
 
-    return Constr;
-}());
+function isHidden(el) {
+    return el.style.display === "none" || el.offsetParent === null;
+}
 
-eXide.namespace("eXide.app.Layout");
+const PANEL_DEFAULTS = {
+    "west": { size: 200, preferred: 200 },
+    "south": { size: 10, preferred: 200 },
+    "east": { size: 0, preferred: 220 }
+};
 
-eXide.app.Layout = (function () {
-
-    var PANEL_DEFAULTS = {
-        "west": { size: 200, preferred: 200 },
-        "south": { size: 10, preferred: 200 },
-        "east": { size: 0, preferred: 220 }
-    };
-
-    var Constr = function(editor) {
+export class Layout {
+    constructor(editor) {
         this.editor = editor;
         this.regions = {
-            "west": new eXide.app.FlexboxSplitter(this, ".panel-west", "west", 100, 200),
-            "south": new eXide.app.FlexboxSplitter(this, ".panel-south", "south", 100, 200),
-            "east": new eXide.app.FlexboxSplitter(this, ".panel-east", "east", 180, 220)
+            "west": new FlexboxSplitter(this, ".panel-west", "west", 100, 200),
+            "south": new FlexboxSplitter(this, ".panel-south", "south", 100, 200),
+            "east": new FlexboxSplitter(this, ".panel-east", "east", 180, 220)
         };
         this.regions["east"].addEventListener("beforeResize", eXide.app.beforeResize);
         this.regions["east"].addEventListener("afterResize", eXide.app.afterResize);
-    };
+    }
 
-    Constr.prototype.resize = function() {
+    resize() {
         eXide.app.resize(true);
-    };
+    }
 
-    Constr.prototype.hide = function(region) {
+    hide(region) {
         this.regions[region].hide();
-    };
+    }
 
-    Constr.prototype.show = function(region, resize) {
+    show(region, resize) {
         this.regions[region].show(resize);
-    };
+    }
 
-    Constr.prototype.toggle = function(region) {
+    toggle(region) {
         this.regions[region].toggle();
-    };
+    }
 
-    Constr.prototype.saveState = function() {
+    saveState() {
         localStorage["eXide.layout.south"] = this.regions.south.getSize();
         localStorage["eXide.layout.west"] = this.regions.west.getSize();
         localStorage["eXide.layout.east"] = this.regions.east.getSize();
-    };
+    }
 
-    Constr.prototype.restoreState = function(sameVersion) {
+    restoreState(sameVersion) {
         if (!sameVersion) {
             this.reset();
         } else {
-            for (var region in this.regions) {
-                var size = localStorage["eXide.layout." + region];
+            for (const region in this.regions) {
+                const size = localStorage[`eXide.layout.${region}`];
                 if (size != null) {
-                    var parsed = parseInt(size);
+                    const parsed = parseInt(size);
                     if (!isNaN(parsed)) {
                         this.regions[region].setSize(parsed);
                     }
                 }
             }
         }
-    };
+    }
 
-    Constr.prototype.reset = function() {
-        for (var region in this.regions) {
-            var settings = PANEL_DEFAULTS[region];
+    reset() {
+        for (const region in this.regions) {
+            const settings = PANEL_DEFAULTS[region];
             this.regions[region].setSize(settings.size, settings.preferred);
         }
         eXide.app.afterResize();
-    };
+    }
+}
 
-    return Constr;
-}());
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.app").FlexboxSplitter = FlexboxSplitter;
+namespace("eXide.app").Layout = Layout;

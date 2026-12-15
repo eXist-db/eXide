@@ -16,37 +16,40 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-eXide.namespace("eXide.util.Help");
+
+import { namespace } from "./namespace.js";
+import { DialogManager } from "./dialog-utils.js";
+import { Dialog, util } from "./util.js";
 
 /**
  * Singleton object: Help dialog.
  */
-eXide.util.Help = (function () {
+export const Help = (function () {
 
-    var sections = null;
-    var currentPage = -1;
-    var helpDlg = null;
+    let sections = null;
+    let currentPage = -1;
+    let helpDlg = null;
 
     function ensureDialog() {
         if (helpDlg) return;
-        var el = document.createElement("div");
+        const el = document.createElement("div");
         el.id = "eXide-dialog-help";
         el.innerHTML = '<div class="help" id="eXide-dialog-help-body"></div>';
         document.body.appendChild(el);
-        helpDlg = eXide.util.DialogManager.create(el, {
+        helpDlg = DialogManager.create(el, {
             appendTo: "#layout-container",
             modal: false,
             title: "Quick Start",
             width: 600,
             height: 400,
             buttons: {
-                "Close": function() { this.close(); },
-                "Previous": function() { eXide.util.Help.previous(); },
-                "Next": function() {
+                "Close"() { this.close(); },
+                "Previous"() { Help.previous(); },
+                "Next"() {
                     if (sections && currentPage + 1 >= sections.length) {
                         this.close();
                     } else {
-                        eXide.util.Help.next();
+                        Help.next();
                     }
                 }
             }
@@ -56,25 +59,25 @@ eXide.util.Help = (function () {
     // The primary button reads "Done" on the last page, where it closes the tour,
     // and "Next" everywhere else. "Previous" is disabled on the first page.
     function updateButtons() {
-        var buttons = helpDlg.dialog.querySelectorAll(".eXide-dialog-buttons button");
-        var previousBtn = buttons[1], nextBtn = buttons[2];
+        const buttons = helpDlg.dialog.querySelectorAll(".eXide-dialog-buttons button");
+        const previousBtn = buttons[1], nextBtn = buttons[2];
         if (previousBtn) previousBtn.disabled = currentPage <= 0;
         if (nextBtn) nextBtn.textContent = sections && currentPage + 1 >= sections.length ? "Done" : "Next";
     }
 
     return {
 
-        show: function () {
+        show () {
             ensureDialog();
             helpDlg.open();
             if (!sections) {
-                eXide.util.Help.load();
+                Help.load();
             } else {
-                eXide.util.Help.next();
+                Help.next();
             }
         },
 
-        next: function() {
+        next() {
             if (sections && currentPage + 1 < sections.length) {
                 currentPage++;
                 document.getElementById("eXide-dialog-help-body").innerHTML = sections[currentPage];
@@ -82,7 +85,7 @@ eXide.util.Help = (function () {
             updateButtons();
         },
 
-        previous: function() {
+        previous() {
             if (currentPage > 0) {
                 currentPage--;
                 document.getElementById("eXide-dialog-help-body").innerHTML = sections[currentPage];
@@ -90,40 +93,40 @@ eXide.util.Help = (function () {
             updateButtons();
         },
 
-        showFirstTime: function() {
-            if (!eXide.util.supportsHtml5Storage)
+        showFirstTime() {
+            if (!util.supportsHtml5Storage)
                 return;
-            var showHints = localStorage.getItem("eXide.hints");
-            if (!showHints || showHints == 1) {
-                eXide.util.Help.show();
+            const showHints = localStorage.getItem("eXide.hints");
+            if (!showHints || showHints === "1") {
+                Help.show();
             }
         },
 
-        load: function() {
-            fetch("help.html")
-            .then(function(response) {
+        async load() {
+            try {
+                const response = await fetch("help.html");
                 if (!response.ok) throw response;
-                return response.text();
-            })
-            .then(function(html) {
-                var parser = new DOMParser();
-                var doc = parser.parseFromString(html, "text/html");
-                var sectionEls = doc.querySelectorAll("section");
+                const html = await response.text();
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, "text/html");
+                const sectionEls = doc.querySelectorAll("section");
                 sections = [];
-                for (var i = 0; i < sectionEls.length; i++) {
+                for (let i = 0; i < sectionEls.length; i++) {
                     sections.push(sectionEls[i].innerHTML);
                 }
-                eXide.util.Help.show();
-            })
-            .catch(function(err) {
+                Help.show();
+            } catch (err) {
                 if (err.status === 404) {
-                    eXide.util.error("Failed to open help texts.");
+                    util.error("Failed to open help texts.");
                 } else {
-                    eXide.util.Dialog.warning("Deployment Error",
+                    Dialog.warning("Deployment Error",
                         "<p>An error has been reported by the database.</p>");
                 }
                 if (helpDlg) helpDlg.close();
-            });
+            }
         }
     };
 }());
+
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.util").Help = Help;

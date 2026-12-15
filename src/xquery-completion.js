@@ -17,6 +17,12 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { namespace } from "./namespace.js";
+import { editorUtils } from "./editor-utils.js";
+import { Snippets } from "./snippets.js";
+import { util } from "./util.js";
+import { InScopeVariables, XQueryUtils } from "./xquery-utils.js";
+
 /**
  * CM6 autocompletion source for eXide.
  *
@@ -29,14 +35,10 @@
  * Server-side data from /api/editor/completions (functions) and
  * /api/editor/modules (module imports).
  */
-eXide.namespace("eXide.edit.CompletionSource");
-
-eXide.edit.CompletionSource = (function () {
-
-    var RE_FUNC_NAME = /^[\$\w:\-_\.]+/;
+export const CompletionSource = (function () {
 
     // Reference to the eXide Editor instance, set during init
-    var _editor = null;
+    let _editor = null;
 
     function init(editor) {
         _editor = editor;
@@ -49,9 +51,9 @@ eXide.edit.CompletionSource = (function () {
     function completionSource(context) {
         if (!_editor || !_editor.activeDoc) return null;
 
-        var doc = _editor.activeDoc;
-        var helper = doc.getModeHelper();
-        var syntax = doc.getSyntax();
+        const doc = _editor.activeDoc;
+        const helper = doc.getModeHelper();
+        const syntax = doc.getSyntax();
 
         if (syntax === "xquery" && helper && helper.parseXQuery) {
             return xqueryCompletion(context, doc, helper);
@@ -77,26 +79,27 @@ eXide.edit.CompletionSource = (function () {
     function xqueryCompletion(context, doc, helper) {
         helper.parseXQuery(doc);
 
-        var state = context.state;
-        var pos = context.pos;
-        var lead = editorUtils.offsetToRowCol(state, pos);
-        var token = "";
-        var mode = "templates";
-        var from = pos, to = pos;
+        const state = context.state;
+        const pos = context.pos;
+        const lead = editorUtils.offsetToRowCol(state, pos);
+        let token = "";
+        let mode = "templates";
+        let from = pos, to = pos;
+        let astNode = null;
 
         if (state.selection.main.empty) {
-            var astNode = eXide.edit.XQueryUtils.findNode(doc.ast, { line: lead.row, col: lead.column });
+            astNode = XQueryUtils.findNode(doc.ast, { line: lead.row, col: lead.column });
             if (!astNode) {
                 // No AST node: scan preceding text
                 mode = "functions";
-                var lineNum = lead.row + 1;
-                var line = (lineNum >= 1 && lineNum <= state.doc.lines) ? state.doc.line(lineNum).text : "";
-                var start = lead.column - 1;
-                var end = lead.column;
+                const lineNum = lead.row + 1;
+                const line = (lineNum >= 1 && lineNum <= state.doc.lines) ? state.doc.line(lineNum).text : "";
+                let start = lead.column - 1;
+                const end = lead.column;
                 while (start >= 0) {
-                    var ch = line.substring(start, end);
-                    if (ch.match(/^\$[\w:\-_\.]+$/)) break;
-                    if (!ch.match(/^[\w:\-_\.]+$/)) { start++; break; }
+                    const ch = line.substring(start, end);
+                    if (ch.match(/^\$[\w:\-_.]+$/)) break;
+                    if (!ch.match(/^[\w:\-_.]+$/)) { start++; break; }
                     start--;
                 }
                 if (start < 0) start = 0;
@@ -112,7 +115,7 @@ eXide.edit.CompletionSource = (function () {
                     // Keep from at the $ character
                 }
             } else {
-                var parent = astNode.getParent;
+                const parent = astNode.getParent;
                 if (parent.name === "VarRef" || parent.name === "VarName") {
                     mode = "variables";
                     from = editorUtils.rowColToOffset(state, astNode.pos.sl,
@@ -124,19 +127,19 @@ eXide.edit.CompletionSource = (function () {
                     astNode = parent.name === "VarName" && parent.getParent &&
                         parent.getParent.name === "VarRef" ? parent.getParent : parent;
                 } else {
-                    var importStmt = eXide.edit.XQueryUtils.findAncestor(astNode, "Import");
-                    var nsDeclStmt = eXide.edit.XQueryUtils.findAncestor(astNode, "NamespaceDecl");
+                    const importStmt = XQueryUtils.findAncestor(astNode, "Import");
+                    const nsDeclStmt = XQueryUtils.findAncestor(astNode, "NamespaceDecl");
                     if (importStmt) {
                         mode = "modules";
                         if (astNode.name === "NCName") {
                             token = astNode.value;
                         } else if (astNode.name === "URILiteral") {
-                            var prefix = eXide.edit.XQueryUtils.findSibling(astNode, "NCName");
-                            if (prefix) token = eXide.edit.XQueryUtils.getValue(prefix);
+                            const prefix = XQueryUtils.findSibling(astNode, "NCName");
+                            if (prefix) token = XQueryUtils.getValue(prefix);
                         }
                         from = editorUtils.rowColToOffset(state, importStmt.pos.sl, importStmt.pos.sc);
-                        var endCol = importStmt.pos.ec;
-                        var separator = eXide.edit.XQueryUtils.findNext(importStmt, "Separator");
+                        let endCol = importStmt.pos.ec;
+                        const separator = XQueryUtils.findNext(importStmt, "Separator");
                         if (separator) endCol = separator.pos.ec;
                         to = editorUtils.rowColToOffset(state, importStmt.pos.sl, endCol);
                     } else if (nsDeclStmt) {
@@ -144,12 +147,12 @@ eXide.edit.CompletionSource = (function () {
                         if (astNode.name === "NCName") {
                             token = astNode.value;
                         } else if (astNode.name === "URILiteral") {
-                            var nsPrefix = eXide.edit.XQueryUtils.findSibling(astNode, "NCName");
-                            if (nsPrefix) token = eXide.edit.XQueryUtils.getValue(nsPrefix);
+                            const nsPrefix = XQueryUtils.findSibling(astNode, "NCName");
+                            if (nsPrefix) token = XQueryUtils.getValue(nsPrefix);
                         }
                         from = editorUtils.rowColToOffset(state, nsDeclStmt.pos.sl, nsDeclStmt.pos.sc);
-                        var nsEndCol = nsDeclStmt.pos.ec;
-                        var nsSep = eXide.edit.XQueryUtils.findNext(nsDeclStmt, "Separator");
+                        let nsEndCol = nsDeclStmt.pos.ec;
+                        const nsSep = XQueryUtils.findNext(nsDeclStmt, "Separator");
                         if (nsSep) nsEndCol = nsSep.pos.ec;
                         to = editorUtils.rowColToOffset(state, nsDeclStmt.pos.sl, nsEndCol);
                     } else if (astNode.name === "EQName") {
@@ -157,10 +160,10 @@ eXide.edit.CompletionSource = (function () {
                         token = astNode.value;
                         // Use cursor-relative scan for from/to instead of AST position,
                         // which can be unreliable for incomplete expressions
-                        var lineNum2 = lead.row + 1;
-                        var line2 = (lineNum2 >= 1 && lineNum2 <= state.doc.lines) ? state.doc.line(lineNum2).text : "";
-                        var start2 = lead.column - 1;
-                        while (start2 >= 0 && /[\w:\-_\.]/.test(line2.charAt(start2))) start2--;
+                        const lineNum2 = lead.row + 1;
+                        const line2 = (lineNum2 >= 1 && lineNum2 <= state.doc.lines) ? state.doc.line(lineNum2).text : "";
+                        let start2 = lead.column - 1;
+                        while (start2 >= 0 && /[\w:\-_.]/.test(line2.charAt(start2))) start2--;
                         start2++;
                         from = editorUtils.rowColToOffset(state, lead.row, start2);
                         to = editorUtils.rowColToOffset(state, lead.row, lead.column);
@@ -193,82 +196,84 @@ eXide.edit.CompletionSource = (function () {
     // Function completions (async — server fetch)
     // -------------------------------------------------------------------
 
-    function fetchFunctionCompletions(doc, helper, prefix, from, to) {
-        var code = doc.getText();
-        var basePath = "xmldb:exist://" + doc.getBasePath();
+    async function fetchFunctionCompletions(doc, helper, prefix, from, to) {
+        const code = doc.getText();
+        const basePath = `xmldb:exist://${doc.getBasePath()}`;
 
         // When prefix has no ":", also search default function namespace (fn:)
-        var prefixes = [prefix];
+        const prefixes = [prefix];
         if (prefix && prefix.indexOf(":") === -1) {
-            prefixes.push("fn:" + prefix);
+            prefixes.push(`fn:${prefix}`);
         }
 
-        return Promise.all(prefixes.map(function (p) {
-            return fetch("api/query/completions", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ query: code, prefix: p, base: basePath })
-            }).then(function (response) { return response.json(); });
-        }))
-            .then(function (results) {
-                var serverFuncs = [];
-                for (var r = 0; r < results.length; r++) {
-                    if (Array.isArray(results[r])) {
-                        serverFuncs = serverFuncs.concat(results[r]);
-                    }
+        try {
+            const results = await Promise.all(prefixes.map(async (p) => {
+                const response = await fetch("api/query/completions", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ query: code, prefix: p, base: basePath })
+                });
+                return response.json();
+            }));
+            let serverFuncs = [];
+            for (let r = 0; r < results.length; r++) {
+                if (Array.isArray(results[r])) {
+                    serverFuncs = serverFuncs.concat(results[r]);
                 }
-                var options = [];
+            }
+            const options = [];
 
-                // Server functions (from /api/query/completions via lang:completions())
-                // Includes both built-in/imported functions AND user-defined local functions
-                if (serverFuncs) {
-                    // Determine if we need to add a namespace prefix to server results.
-                    // The server returns unprefixed names; if the user typed "fn:conc"
-                    // we need to prefix the label, snippet, and filterText with "fn:".
-                    var nsPart = "";
-                    if (prefix.indexOf(":") !== -1) {
-                        nsPart = prefix.substring(0, prefix.indexOf(":") + 1);
-                    }
-                    for (var i = 0; i < serverFuncs.length; i++) {
-                        var f = serverFuncs[i];
-                        // Only add nsPart when the server result doesn't already
-                        // start with it (e.g. fn: fallback for unprefixed input)
-                        var needsPrefix = nsPart && f.text && !f.text.startsWith(nsPart);
-                        var label = needsPrefix ? nsPart + f.text : f.text;
-                        var snip = f.snippet && needsPrefix ? nsPart + f.snippet : f.snippet;
-                        var opt = makeFunctionOption(
-                            label, snip, null, f.description, null, null);
-                        var funcName = f.text ? f.text.replace(/\(.*$/, "") : "";
-                        opt.filterText = needsPrefix ? nsPart + funcName : funcName;
-                        options.push(opt);
-                    }
+            // Server functions (from /api/query/completions via lang:completions())
+            // Includes both built-in/imported functions AND user-defined local functions
+            if (serverFuncs) {
+                // Determine if we need to add a namespace prefix to server results.
+                // The server returns unprefixed names; if the user typed "fn:conc"
+                // we need to prefix the label, snippet, and filterText with "fn:".
+                let nsPart = "";
+                if (prefix.indexOf(":") !== -1) {
+                    nsPart = prefix.substring(0, prefix.indexOf(":") + 1);
                 }
-
-                // Template snippets
-                var templates = eXide.util.Snippets.getTemplates(doc, prefix);
-                for (var j = 0; j < templates.length; j++) {
-                    options.push({
-                        label: "[S] " + templates[j].name,
-                        type: "text",
-                        boost: -10,
-                        apply: makeSnippetApply(templates[j].template, from, to)
-                    });
+                for (let i = 0; i < serverFuncs.length; i++) {
+                    const f = serverFuncs[i];
+                    // Only add nsPart when the server result doesn't already
+                    // start with it (e.g. fn: fallback for unprefixed input)
+                    const needsPrefix = nsPart && f.text && !f.text.startsWith(nsPart);
+                    const label = needsPrefix ? nsPart + f.text : f.text;
+                    const snip = f.snippet && needsPrefix ? nsPart + f.snippet : f.snippet;
+                    const opt = makeFunctionOption(
+                        label, snip, null, f.description, null, null);
+                    const funcName = f.text ? f.text.replace(/\(.*$/, "") : "";
+                    opt.filterText = needsPrefix ? nsPart + funcName : funcName;
+                    options.push(opt);
                 }
+            }
 
-                if (options.length === 0) return null;
-                return { from: from, to: to, options: options, filter: false };
-            })
-            .catch(function () { return null; });
+            // Template snippets
+            const templates = Snippets.getTemplates(doc, prefix);
+            for (let j = 0; j < templates.length; j++) {
+                options.push({
+                    label: `[S] ${templates[j].name}`,
+                    type: "text",
+                    boost: -10,
+                    apply: makeSnippetApply(templates[j].template, from, to)
+                });
+            }
+
+            if (options.length === 0) return null;
+            return { from, to, options, filter: false };
+        } catch {
+            return null;
+        }
     }
 
     function makeFunctionOption(signature, snippet, helpHtml, description, args, path) {
-        var option = {
+        const option = {
             label: signature,
             type: "function",
-            apply: function (view, completion, from, to) {
+            apply (view, completion, from, to) {
                 // Use the snippet template if available, otherwise parse from signature
-                var template = snippet || eXide.util.parseSignature(signature);
-                view.dispatch({ changes: { from: from, to: to } });
+                const template = snippet || util.parseSignature(signature);
+                view.dispatch({ changes: { from, to } });
                 editorUtils.insertSnippet(view, template);
             }
         };
@@ -287,23 +292,23 @@ eXide.edit.CompletionSource = (function () {
      * or falls back to legacy HTML help.
      */
     function buildInfoDOM(signature, description, args, helpHtml, path) {
-        var div = document.createElement("div");
+        const div = document.createElement("div");
         div.className = "cm-completion-info-funcdoc";
 
         if (description || (args && args.length > 0)) {
             if (description) {
-                var p = document.createElement("p");
+                const p = document.createElement("p");
                 p.textContent = description;
                 div.appendChild(p);
             }
             if (args && args.length > 0) {
-                var dl = document.createElement("dl");
-                for (var i = 0; i < args.length; i++) {
-                    var dt = document.createElement("dt");
-                    dt.textContent = "$" + args[i].name + " as " + args[i].type;
+                const dl = document.createElement("dl");
+                for (let i = 0; i < args.length; i++) {
+                    const dt = document.createElement("dt");
+                    dt.textContent = `$${args[i].name} as ${args[i].type}`;
                     dl.appendChild(dt);
                     if (args[i].description) {
-                        var dd = document.createElement("dd");
+                        const dd = document.createElement("dd");
                         dd.textContent = args[i].description;
                         dl.appendChild(dd);
                     }
@@ -315,7 +320,7 @@ eXide.edit.CompletionSource = (function () {
         }
 
         if (path) {
-            var src = document.createElement("div");
+            const src = document.createElement("div");
             src.className = "cm-completion-info-source";
             src.textContent = path;
             div.appendChild(src);
@@ -329,20 +334,20 @@ eXide.edit.CompletionSource = (function () {
     // -------------------------------------------------------------------
 
     function getVariableCompletions(doc, helper, prefix, from, to, astNode) {
-        var options = [];
-        var prefixRegex = prefix ? new RegExp("^\\$?" + prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) : null;
+        const options = [];
+        const prefixRegex = prefix ? new RegExp(`^\\$?${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : null;
 
         // In-scope variables from AST visitor
         if (astNode) {
-            var visitor = new eXide.edit.InScopeVariables(doc.ast, astNode);
-            var variables = visitor.getStack();
+            const visitor = new InScopeVariables(doc.ast, astNode);
+            const variables = visitor.getStack();
             if (variables) {
-                for (var i = 0; i < variables.length; i++) {
+                for (let i = 0; i < variables.length; i++) {
                     if (!prefix || prefixRegex.test(variables[i])) {
                         options.push({
-                            label: "$" + variables[i],
+                            label: `$${variables[i]}`,
                             type: "variable",
-                            apply: function (view, completion, f, t) {
+                            apply (view, completion, f, t) {
                                 view.dispatch({
                                     changes: { from: f, to: t, insert: completion.label },
                                     selection: { anchor: f + completion.label.length }
@@ -355,75 +360,76 @@ eXide.edit.CompletionSource = (function () {
         }
 
         // Global variables from doc.functions
-        for (var j = 0; j < doc.functions.length; j++) {
+        for (let j = 0; j < doc.functions.length; j++) {
             if (doc.functions[j].type === "variable" && (!prefix || prefixRegex.test(doc.functions[j].name))) {
                 options.push({
-                    label: "$" + doc.functions[j].name,
+                    label: `$${doc.functions[j].name}`,
                     type: "variable"
                 });
             }
         }
 
         if (options.length === 0) return null;
-        return { from: from, to: to, options: options, filter: true, validFor: /^[\w:.\-$]*$/ };
+        return { from, to, options, filter: true, validFor: /^[\w:.\-$]*$/ };
     }
 
     // -------------------------------------------------------------------
     // Module import completions (async — server fetch)
     // -------------------------------------------------------------------
 
-    function fetchModuleCompletions(doc, prefix, from, to) {
-        return fetch("api/editor/modules?" + new URLSearchParams({ prefix: prefix }))
-            .then(function (response) { return response.json(); })
-            .then(function (data) {
-                if (!data) return null;
-                var options = [];
-                for (var i = 0; i < data.length; i++) {
-                    var template;
-                    if (data[i].at) {
-                        template = "import module namespace " + data[i].prefix + "=\"" + data[i].uri +
-                            "\" at \"" + data[i].at + "\";";
-                    } else {
-                        template = "import module namespace " + data[i].prefix + "=\"" + data[i].uri + "\";";
-                    }
-                    options.push({
-                        label: data[i].prefix + " — " + data[i].uri,
-                        detail: data[i].at || "",
-                        type: "keyword",
-                        apply: makeReplaceApply(template, from, to)
-                    });
+    async function fetchModuleCompletions(doc, prefix, from, to) {
+        try {
+            const response = await fetch(`api/editor/modules?${new URLSearchParams({ prefix })}`);
+            const data = await response.json();
+            if (!data) return null;
+            const options = [];
+            for (let i = 0; i < data.length; i++) {
+                let template;
+                if (data[i].at) {
+                    template = `import module namespace ${data[i].prefix}="${data[i].uri}" at "${data[i].at}";`;
+                } else {
+                    template = `import module namespace ${data[i].prefix}="${data[i].uri}";`;
                 }
-                if (options.length === 0) return null;
-                // Module completions replace the entire import statement — don't filter
-                return { from: from, to: to, options: options, filter: false };
-            })
-            .catch(function () { return null; });
+                options.push({
+                    label: `${data[i].prefix} — ${data[i].uri}`,
+                    detail: data[i].at || "",
+                    type: "keyword",
+                    apply: makeReplaceApply(template, from, to)
+                });
+            }
+            if (options.length === 0) return null;
+            // Module completions replace the entire import statement — don't filter
+            return { from, to, options, filter: false };
+        } catch {
+            return null;
+        }
     }
 
     // -------------------------------------------------------------------
     // Namespace completions (async — fetch JSON)
     // -------------------------------------------------------------------
 
-    function fetchNamespaceCompletions(doc, prefix, from, to) {
-        return fetch("templates/namespaces.json")
-            .then(function (response) { return response.json(); })
-            .then(function (data) {
-                if (!data) return null;
-                var options = [];
-                for (var key in data) {
-                    if (!key || key === prefix) {
-                        var template = "declare namespace " + key + "=\"" + data[key] + "\";";
-                        options.push({
-                            label: key + " — " + data[key],
-                            type: "keyword",
-                            apply: makeReplaceApply(template, from, to)
-                        });
-                    }
+    async function fetchNamespaceCompletions(doc, prefix, from, to) {
+        try {
+            const response = await fetch("templates/namespaces.json");
+            const data = await response.json();
+            if (!data) return null;
+            const options = [];
+            for (const key in data) {
+                if (!key || key === prefix) {
+                    const template = `declare namespace ${key}="${data[key]}";`;
+                    options.push({
+                        label: `${key} — ${data[key]}`,
+                        type: "keyword",
+                        apply: makeReplaceApply(template, from, to)
+                    });
                 }
-                if (options.length === 0) return null;
-                return { from: from, to: to, options: options, filter: false };
-            })
-            .catch(function () { return null; });
+            }
+            if (options.length === 0) return null;
+            return { from, to, options, filter: false };
+        } catch {
+            return null;
+        }
     }
 
     // -------------------------------------------------------------------
@@ -431,17 +437,17 @@ eXide.edit.CompletionSource = (function () {
     // -------------------------------------------------------------------
 
     function getTemplateCompletions(doc, helper, prefix, from, to) {
-        var templates = eXide.util.Snippets.getTemplates(doc, prefix);
+        const templates = Snippets.getTemplates(doc, prefix);
         if (templates.length === 0) return null;
-        var options = [];
-        for (var i = 0; i < templates.length; i++) {
+        const options = [];
+        for (let i = 0; i < templates.length; i++) {
             options.push({
-                label: "[S] " + templates[i].name,
+                label: `[S] ${templates[i].name}`,
                 type: "text",
                 apply: makeSnippetApply(templates[i].template, from, to)
             });
         }
-        return { from: from, to: to, options: options, filter: true, validFor: /^[\w:.\-$]*$/ };
+        return { from, to, options, filter: true, validFor: /^[\w:.\-$]*$/ };
     }
 
     // -------------------------------------------------------------------
@@ -451,38 +457,37 @@ eXide.edit.CompletionSource = (function () {
     function templateCompletion(context, doc, helper) {
         if (!context.explicit) return null;
 
-        var state = context.state;
-        var pos = context.pos;
-        var lead = editorUtils.offsetToRowCol(state, pos);
-        var from = pos, to = pos;
+        const state = context.state;
+        const pos = context.pos;
+        const lead = editorUtils.offsetToRowCol(state, pos);
 
         if (state.selection.main.empty) {
-            var lineNum = lead.row + 1;
-            var line = (lineNum >= 1 && lineNum <= state.doc.lines) ? state.doc.line(lineNum).text : "";
-            var start = lead.column - 1;
-            var end = lead.column;
+            const lineNum = lead.row + 1;
+            const line = (lineNum >= 1 && lineNum <= state.doc.lines) ? state.doc.line(lineNum).text : "";
+            let start = lead.column - 1;
+            const end = lead.column;
             while (start >= 0) {
-                var ch = line.substring(start, end);
-                if (ch.match(/^\$[\w:\-_\.]+$/)) break;
-                if (!ch.match(/^[\w:\-_\.]+$/)) { start++; break; }
+                const ch = line.substring(start, end);
+                if (ch.match(/^\$[\w:\-_.]+$/)) break;
+                if (!ch.match(/^[\w:\-_.]+$/)) { start++; break; }
                 start--;
             }
             if (start < 0) start = 0;
-            var token = line.substring(start, end);
-            from = editorUtils.rowColToOffset(state, lead.row, start);
-            to = editorUtils.rowColToOffset(state, lead.row, end);
+            const token = line.substring(start, end);
+            const from = editorUtils.rowColToOffset(state, lead.row, start);
+            const to = editorUtils.rowColToOffset(state, lead.row, end);
 
-            var templates = eXide.util.Snippets.getTemplates(doc, token);
+            const templates = Snippets.getTemplates(doc, token);
             if (templates.length === 0) return null;
-            var options = [];
-            for (var i = 0; i < templates.length; i++) {
+            const options = [];
+            for (let i = 0; i < templates.length; i++) {
                 options.push({
-                    label: "[S] " + templates[i].name,
+                    label: `[S] ${templates[i].name}`,
                     type: "text",
                     apply: makeSnippetApply(templates[i].template, from, to)
                 });
             }
-            return { from: from, to: to, options: options, filter: true, validFor: /^[\w:.\-$]*$/ };
+            return { from, to, options, filter: true, validFor: /^[\w:.\-$]*$/ };
         }
 
         return null;
@@ -498,7 +503,7 @@ eXide.edit.CompletionSource = (function () {
     function makeSnippetApply(template, origFrom, origTo) {
         return function (view, completion, from, to) {
             // CM6 passes the matched range; use it for replacement
-            view.dispatch({ changes: { from: from, to: to } });
+            view.dispatch({ changes: { from, to } });
             editorUtils.insertSnippet(view, template);
         };
     }
@@ -517,7 +522,10 @@ eXide.edit.CompletionSource = (function () {
     }
 
     return {
-        init: init,
-        completionSource: completionSource
+        init,
+        completionSource
     };
 }());
+
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.edit").CompletionSource = CompletionSource;

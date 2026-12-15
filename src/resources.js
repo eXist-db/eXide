@@ -17,51 +17,56 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { eXide, namespace } from "./namespace.js";
+import { DialogManager } from "./dialog-utils.js";
+import { Sender } from "./events.js";
+import { Dialog, util } from "./util.js";
+
 function apiPath(dbPath) {
-	return "api/storage/" + dbPath.replace(/^\//, "").split("/").map(encodeURIComponent).join("/");
+	return `api/storage/${dbPath.replace(/^\//, "").split("/").map(encodeURIComponent).join("/")}`;
 }
 
 function permCheckbox(name, perms, index, char) {
-	var checked = perms.length > index && perms.charAt(index) === char ? ' checked="checked"' : '';
-	return '<input type="checkbox" name="' + name + '" id="' + name + '"' + checked + '/>';
+	const checked = perms.length > index && perms.charAt(index) === char ? ' checked="checked"' : '';
+	return `<input type="checkbox" name="${name}" id="${name}"${checked}/>`;
 }
 
 function permissionsFromForm(form) {
-	var parts = [];
-	["u", "g", "o"].forEach(function(scope) {
-		["r", "w", "x"].forEach(function(perm) {
-			var cb = form.querySelector("#" + scope + perm);
+	const parts = [];
+	["u", "g", "o"].forEach((scope) => {
+		["r", "w", "x"].forEach((perm) => {
+			const cb = form.querySelector(`#${scope}${perm}`);
 			parts.push(scope + (cb && cb.checked ? "+" : "-") + perm);
 		});
 	});
 	// special bits: setuid, setgid, sticky
-	var us = form.querySelector("#us");
-	parts.push("u" + (us && us.checked ? "+" : "-") + "s");
-	var gs = form.querySelector("#gs");
-	parts.push("g" + (gs && gs.checked ? "+" : "-") + "s");
-	var ot = form.querySelector("#ot");
-	parts.push("o" + (ot && ot.checked ? "+" : "-") + "t");
+	const us = form.querySelector("#us");
+	parts.push(`u${us && us.checked ? "+" : "-"}s`);
+	const gs = form.querySelector("#gs");
+	parts.push(`g${gs && gs.checked ? "+" : "-"}s`);
+	const ot = form.querySelector("#ot");
+	parts.push(`o${ot && ot.checked ? "+" : "-"}t`);
 	return parts.join(",");
 }
 
 function buildPropertiesForm(data, accounts) {
-	var perms = data.permissions || "---------";
-	var html = '<form id="browsing-dialog-form" action="">';
+	const perms = data.permissions || "---------";
+	let html = '<form id="browsing-dialog-form" action="">';
 	html += '<fieldset>';
 	if (data.mime) {
 		html += '<div class="control-group"><label for="mime">Mime:</label>';
-		html += '<input type="text" name="mime" value="' + data.mime + '"/></div>';
+		html += `<input type="text" name="mime" value="${data.mime}"/></div>`;
 	}
 	html += '<div class="control-group"><label for="owner">Owner:</label>';
 	html += '<select name="owner">';
-	(accounts.users || []).sort().forEach(function(u) {
-		html += '<option value="' + u + '"' + (u === data.owner ? ' selected="selected"' : '') + '>' + u + '</option>';
+	(accounts.users || []).sort().forEach((u) => {
+		html += `<option value="${u}"${u === data.owner ? ' selected="selected"' : ''}>${u}</option>`;
 	});
 	html += '</select></div>';
 	html += '<div class="control-group"><label for="group">Group:</label>';
 	html += '<select name="group">';
-	(accounts.groups || []).sort().forEach(function(g) {
-		html += '<option value="' + g + '"' + (g === data.group ? ' selected="selected"' : '') + '>' + g + '</option>';
+	(accounts.groups || []).sort().forEach((g) => {
+		html += `<option value="${g}"${g === data.group ? ' selected="selected"' : ''}>${g}</option>`;
 	});
 	html += '</select></div>';
 	html += '</fieldset>';
@@ -69,27 +74,27 @@ function buildPropertiesForm(data, accounts) {
 	html += '<table><tr><th>User</th><th>Group</th><th>Other</th></tr>';
 	// read row
 	html += '<tr>';
-	html += '<td>' + permCheckbox("ur", perms, 0, "r") + '<label for="ur">read</label></td>';
-	html += '<td>' + permCheckbox("gr", perms, 3, "r") + '<label for="gr">read</label></td>';
-	html += '<td>' + permCheckbox("or", perms, 6, "r") + '<label for="or">read</label></td>';
+	html += `<td>${permCheckbox("ur", perms, 0, "r")}<label for="ur">read</label></td>`;
+	html += `<td>${permCheckbox("gr", perms, 3, "r")}<label for="gr">read</label></td>`;
+	html += `<td>${permCheckbox("or", perms, 6, "r")}<label for="or">read</label></td>`;
 	html += '</tr>';
 	// write row
 	html += '<tr>';
-	html += '<td>' + permCheckbox("uw", perms, 1, "w") + '<label for="uw">write</label></td>';
-	html += '<td>' + permCheckbox("gw", perms, 4, "w") + '<label for="gw">write</label></td>';
-	html += '<td>' + permCheckbox("ow", perms, 7, "w") + '<label for="ow">write</label></td>';
+	html += `<td>${permCheckbox("uw", perms, 1, "w")}<label for="uw">write</label></td>`;
+	html += `<td>${permCheckbox("gw", perms, 4, "w")}<label for="gw">write</label></td>`;
+	html += `<td>${permCheckbox("ow", perms, 7, "w")}<label for="ow">write</label></td>`;
 	html += '</tr>';
 	// execute row
 	html += '<tr>';
-	html += '<td>' + permCheckbox("ux", perms, 2, "x") + '<label for="ux">execute</label></td>';
-	html += '<td>' + permCheckbox("gx", perms, 5, "x") + '<label for="gx">execute</label></td>';
-	html += '<td>' + permCheckbox("ox", perms, 8, "x") + '<label for="ox">execute</label></td>';
+	html += `<td>${permCheckbox("ux", perms, 2, "x")}<label for="ux">execute</label></td>`;
+	html += `<td>${permCheckbox("gx", perms, 5, "x")}<label for="gx">execute</label></td>`;
+	html += `<td>${permCheckbox("ox", perms, 8, "x")}<label for="ox">execute</label></td>`;
 	html += '</tr>';
 	// setuid/setgid/sticky row
 	html += '<tr>';
-	html += '<td>' + permCheckbox("us", perms, 2, "s") + '<label for="us">setuid</label></td>';
-	html += '<td>' + permCheckbox("gs", perms, 5, "s") + '<label for="gs">setgid</label></td>';
-	html += '<td>' + permCheckbox("ot", perms, 8, "t") + '<label for="ot">sticky</label></td>';
+	html += `<td>${permCheckbox("us", perms, 2, "s")}<label for="us">setuid</label></td>`;
+	html += `<td>${permCheckbox("gs", perms, 5, "s")}<label for="gs">setgid</label></td>`;
+	html += `<td>${permCheckbox("ot", perms, 8, "t")}<label for="ot">sticky</label></td>`;
 	html += '</tr>';
 	html += '</table></fieldset></form>';
 	return html;
@@ -109,37 +114,35 @@ function mapItem(item) {
 	};
 }
 
-eXide.namespace("eXide.browse.ResourceBrowser");
-
 /**
  * Manages a table view of resources within a collection.
  * Replaces AG Grid with a vanilla HTML table and scroll-based lazy loading.
  */
-eXide.browse.ResourceBrowser = (function () {
+const useragent = { isMac: /Mac/.test(navigator.platform) };
+const BATCH_SIZE = 50;
 
-    var useragent = { isMac: /Mac/.test(navigator.platform) };
-	var BATCH_SIZE = 50;
-
-	function fileIcon(item) {
-		var mime = item.mime || "";
-		if (mime) {
-			if (mime === "application/pdf") return "fa-file-pdf-o";
-			if (/^image\//.test(mime)) return "fa-file-image-o";
-			if (/xml|html/.test(mime)) return "fa-file-code-o";
-			if (/^text\/|javascript|json|css/.test(mime)) return "fa-file-text-o";
-			if (/zip|compress|archive|xar|jar/.test(mime)) return "fa-file-archive-o";
-		}
-		var name = item.name || "";
-		if (/\.(xml|xq|xquery|xql|xqm|xconf|xhtml|html|htm|svg|xsl|xslt|odd|rng|sch|wsdl)$/i.test(name)) return "fa-file-code-o";
-		if (/\.(css|less|scss|js|json|md|txt|csv|properties)$/i.test(name)) return "fa-file-text-o";
-		if (/\.(png|jpe?g|gif|ico|webp|bmp|tiff?)$/i.test(name)) return "fa-file-image-o";
-		if (/\.pdf$/i.test(name)) return "fa-file-pdf-o";
-		if (/\.(zip|tar|gz|xar|jar|war|ear)$/i.test(name)) return "fa-file-archive-o";
-		return "fa-file-o";
+function fileIcon(item) {
+	const mime = item.mime || "";
+	if (mime) {
+		if (mime === "application/pdf") return "fa-file-pdf-o";
+		if (/^image\//.test(mime)) return "fa-file-image-o";
+		if (/xml|html/.test(mime)) return "fa-file-code-o";
+		if (/^text\/|javascript|json|css/.test(mime)) return "fa-file-text-o";
+		if (/zip|compress|archive|xar|jar/.test(mime)) return "fa-file-archive-o";
 	}
+	const name = item.name || "";
+	if (/\.(xml|xq|xquery|xql|xqm|xconf|xhtml|html|htm|svg|xsl|xslt|odd|rng|sch|wsdl)$/i.test(name)) return "fa-file-code-o";
+	if (/\.(css|less|scss|js|json|md|txt|csv|properties)$/i.test(name)) return "fa-file-text-o";
+	if (/\.(png|jpe?g|gif|ico|webp|bmp|tiff?)$/i.test(name)) return "fa-file-image-o";
+	if (/\.pdf$/i.test(name)) return "fa-file-pdf-o";
+	if (/\.(zip|tar|gz|xar|jar|war|ear)$/i.test(name)) return "fa-file-archive-o";
+	return "fa-file-o";
+}
 
-	Constr = function(container, parentContainer) {
-		var self = this;
+export class ResourceBrowser extends Sender {
+    constructor(container, parentContainer) {
+		super();
+		const self = this;
 		this.container = typeof container === "string" ? document.querySelector(container) : container;
         this.breadcrumbs = parentContainer.querySelector(".eXide-browse-breadcrumbs");
 		this.loading = false;
@@ -162,7 +165,7 @@ eXide.browse.ResourceBrowser = (function () {
 		this._selectedIndices = new Set();
 		this._rowSelection = "multiple";
 
-		var wrapper = document.querySelector(".eXide-browse-resources");
+		const wrapper = document.querySelector(".eXide-browse-resources");
 		wrapper.innerHTML = "";
 
 		// Filter input
@@ -170,7 +173,7 @@ eXide.browse.ResourceBrowser = (function () {
 		this.filterInput.type = "text";
 		this.filterInput.className = "browse-filter";
 		this.filterInput.placeholder = "Filter by name…";
-		this.filterInput.addEventListener("input", function() {
+		this.filterInput.addEventListener("input", () => {
 			self._filter = self.filterInput.value;
 			self._resetAndLoad();
 		});
@@ -185,7 +188,7 @@ eXide.browse.ResourceBrowser = (function () {
 		this.table = document.createElement("table");
 		this.table.className = "browse-table";
 
-		var thead = document.createElement("thead");
+		const thead = document.createElement("thead");
 		thead.innerHTML = "<tr>" +
 			"<th class=\"col-name\">Name</th>" +
 			"<th class=\"col-permissions\">Permissions</th>" +
@@ -196,20 +199,20 @@ eXide.browse.ResourceBrowser = (function () {
 		this.table.appendChild(thead);
 
 		// Column resize handles
-		thead.querySelectorAll("th").forEach(function(th) {
-			var handle = document.createElement("div");
+		thead.querySelectorAll("th").forEach((th) => {
+			const handle = document.createElement("div");
 			handle.className = "col-resize-handle";
 			th.appendChild(handle);
 			th.style.position = "relative";
-			var startX, startWidth;
-			handle.addEventListener("mousedown", function(e) {
+			let startX, startWidth;
+			handle.addEventListener("mousedown", (e) => {
 				e.preventDefault();
 				e.stopPropagation();
 				startX = e.clientX;
 				startWidth = th.offsetWidth;
 				function onMove(e) {
-					var newWidth = Math.max(40, startWidth + e.clientX - startX);
-					th.style.width = newWidth + "px";
+					const newWidth = Math.max(40, startWidth + e.clientX - startX);
+					th.style.width = `${newWidth}px`;
 				}
 				function onUp() {
 					document.removeEventListener("mousemove", onMove);
@@ -235,71 +238,67 @@ eXide.browse.ResourceBrowser = (function () {
 		this._setupContextMenu();
 		this._setupDragDrop();
 
-        var propsContentEl = document.getElementById("resource-properties-content");
-        var propsDialogEl = document.getElementById("resource-properties-dialog");
-        this.propertiesDialog = eXide.util.DialogManager.create(propsDialogEl, {
+        const propsDialogEl = document.getElementById("resource-properties-dialog");
+        this.propertiesDialog = DialogManager.create(propsDialogEl, {
             title: "Properties",
             modal: true,
             height: 380,
             width: 460,
             buttons: {
-                "Cancel": function () { this.close(); },
-                "Apply": function() {
-                    var dlg = this;
-                    var selected = self.getSelectedRows();
-                    if (selected.length == 0) {
+                "Cancel" () { this.close(); },
+                async "Apply"() {
+                    const dlg = this;
+                    const selected = self.getSelectedRows();
+                    if (selected.length === 0) {
                         return;
                     }
-                    var resources = [];
-                    for (var i = 0; i < selected.length; i++) {
+                    const resources = [];
+                    for (let i = 0; i < selected.length; i++) {
                         resources.push(selected[i].key);
                     }
-                    var form = propsDialogEl.querySelector("form");
-                    var body = {};
-                    var ownerEl = form.querySelector("select[name='owner']");
+                    const form = propsDialogEl.querySelector("form");
+                    const body = {};
+                    const ownerEl = form.querySelector("select[name='owner']");
                     if (ownerEl) body.owner = ownerEl.value;
-                    var groupEl = form.querySelector("select[name='group']");
+                    const groupEl = form.querySelector("select[name='group']");
                     if (groupEl) body.group = groupEl.value;
-                    var mimeEl = form.querySelector("[name='mime']");
+                    const mimeEl = form.querySelector("[name='mime']");
                     if (mimeEl) body.mime = mimeEl.value;
                     // Build permissions mode from checkboxes
                     body.mode = permissionsFromForm(form);
 
-                    var promises = resources.map(function(r) {
-                        return fetch(apiPath(r), {
+                    const promises = resources.map(async (r) => {
+                        const response = await fetch(apiPath(r), {
                             method: "PATCH",
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify(body)
-                        }).then(function(r) { return r.json(); });
+                        });
+                        return response.json();
                     });
-                    Promise.all(promises).then(function() {
-                        dlg.close();
-                        self.reload();
-                    });
+                    await Promise.all(promises);
+                    dlg.close();
+                    self.reload();
                 }
             }
         });
-	};
+	}
 
-    // Extend eXide.events.Sender for event support
-    eXide.util.oop.inherit(Constr, eXide.events.Sender);
-
-	Constr.prototype._setupIntersectionObserver = function() {
-		var self = this;
-		this._observer = new IntersectionObserver(function(entries) {
+    _setupIntersectionObserver() {
+		const self = this;
+		this._observer = new IntersectionObserver(((entries) => {
 			if (entries[0].isIntersecting && !self.loading && self.data.length < self.totalRows) {
 				self._loadBatch(self.data.length);
 			}
-		}, { root: this.scrollContainer, threshold: 0.1 });
+		}), { root: this.scrollContainer, threshold: 0.1 });
 		this._observer.observe(this.sentinel);
-	};
+	}
 
-	Constr.prototype._setupClickHandlers = function() {
-		var self = this;
-		this.tbody.addEventListener("click", function(e) {
-			var tr = e.target.closest("tr");
+    _setupClickHandlers() {
+		const self = this;
+		this.tbody.addEventListener("click", (e) => {
+			const tr = e.target.closest("tr");
 			if (!tr || !tr.dataset.index) return;
-			var idx = parseInt(tr.dataset.index, 10);
+			const idx = parseInt(tr.dataset.index, 10);
 			if (self._rowSelection === "multiple" && (e.ctrlKey || e.metaKey)) {
 				if (self._selectedIndices.has(idx)) {
 					self._selectedIndices.delete(idx);
@@ -307,10 +306,10 @@ eXide.browse.ResourceBrowser = (function () {
 					self._selectedIndices.add(idx);
 				}
 			} else if (self._rowSelection === "multiple" && e.shiftKey && self._focusedRow >= 0) {
-				var start = Math.min(self._focusedRow, idx);
-				var end = Math.max(self._focusedRow, idx);
+				const start = Math.min(self._focusedRow, idx);
+				const end = Math.max(self._focusedRow, idx);
 				self._selectedIndices.clear();
-				for (var i = start; i <= end; i++) {
+				for (let i = start; i <= end; i++) {
 					self._selectedIndices.add(i);
 				}
 			} else {
@@ -323,16 +322,16 @@ eXide.browse.ResourceBrowser = (function () {
 			self.scrollContainer.focus();
 		});
 
-		this.tbody.addEventListener("dblclick", function(e) {
-			var tr = e.target.closest("tr");
+		this.tbody.addEventListener("dblclick", (e) => {
+			const tr = e.target.closest("tr");
 			if (!tr || !tr.dataset.index) return;
-			var idx = parseInt(tr.dataset.index, 10);
-			var item = self.data[idx];
+			const idx = parseInt(tr.dataset.index, 10);
+			const item = self.data[idx];
 			if (!item) return;
 			if (item.isCollection) {
-				var coll;
-				if (item.name == "..")
-					coll = self._collection.replace(/\/[^\/]+$/, "");
+				let coll;
+				if (item.name === "..")
+					coll = self._collection.replace(/\/[^/]+$/, "");
 				else coll = item.key;
 				self.$triggerEvent("activateCollection", [coll, item.writable]);
 				self.update(coll, false);
@@ -344,23 +343,23 @@ eXide.browse.ResourceBrowser = (function () {
 				});
 			}
 		});
-	};
+	}
 
-	Constr.prototype._setupContextMenu = function() {
-		var self = this;
-		var ctxMenu = document.getElementById("browse-context-menu");
+    _setupContextMenu() {
+		const self = this;
+		const ctxMenu = document.getElementById("browse-context-menu");
 		if (!ctxMenu) return;
 
 		this._browseCtxMenu = ctxMenu;
 		this._browseCtxItem = null;
 
-		this.tbody.addEventListener("contextmenu", function(e) {
+		this.tbody.addEventListener("contextmenu", (e) => {
 			e.preventDefault();
 			e.stopPropagation();
-			var tr = e.target.closest("tr");
+			const tr = e.target.closest("tr");
 			if (!tr || !tr.dataset.index) return;
-			var idx = parseInt(tr.dataset.index, 10);
-			var item = self.data[idx];
+			const idx = parseInt(tr.dataset.index, 10);
+			const item = self.data[idx];
 			if (!item) return;
 
 			self._browseCtxItem = item;
@@ -373,8 +372,8 @@ eXide.browse.ResourceBrowser = (function () {
 			self._fireSelectionChanged();
 
 			// Enable/disable items
-			var isCollection = item.isCollection;
-			var isParent = item.name === "..";
+			const isCollection = item.isCollection;
+			const isParent = item.name === "..";
 			ctxMenu.querySelector('[data-action="open"]').classList.toggle("disabled", !isCollection);
 			ctxMenu.querySelector('[data-action="create"]').classList.toggle("disabled", !isCollection);
 			ctxMenu.querySelector('[data-action="upload"]').classList.toggle("disabled", !isCollection);
@@ -384,28 +383,28 @@ eXide.browse.ResourceBrowser = (function () {
 			ctxMenu.querySelector('[data-action="paste"]').classList.toggle("disabled", self.clipboard.length === 0);
 
 			// Position
-			var x = e.clientX;
-			var y = e.clientY;
-			ctxMenu.style.left = x + "px";
-			ctxMenu.style.top = y + "px";
+			const x = e.clientX;
+			const y = e.clientY;
+			ctxMenu.style.left = `${x}px`;
+			ctxMenu.style.top = `${y}px`;
 			ctxMenu.classList.add("visible");
 
-			var rect = ctxMenu.getBoundingClientRect();
-			if (rect.right > window.innerWidth) ctxMenu.style.left = (x - rect.width) + "px";
-			if (rect.bottom > window.innerHeight) ctxMenu.style.top = (y - rect.height) + "px";
+			const rect = ctxMenu.getBoundingClientRect();
+			if (rect.right > window.innerWidth) ctxMenu.style.left = `${x - rect.width}px`;
+			if (rect.bottom > window.innerHeight) ctxMenu.style.top = `${y - rect.height}px`;
 		});
 
-		ctxMenu.addEventListener("click", function(e) {
-			var menuItem = e.target.closest(".ctx-item");
+		ctxMenu.addEventListener("click", (e) => {
+			const menuItem = e.target.closest(".ctx-item");
 			if (!menuItem || menuItem.classList.contains("disabled")) return;
-			var action = menuItem.dataset.action;
+			const action = menuItem.dataset.action;
 			ctxMenu.classList.remove("visible");
-			var item = self._browseCtxItem;
+			const item = self._browseCtxItem;
 			if (!item) return;
 			switch (action) {
 				case "open":
 					if (item.isCollection) {
-						var coll = item.name === ".." ? self._collection.replace(/\/[^\/]+$/, "") : item.key;
+						const coll = item.name === ".." ? self._collection.replace(/\/[^/]+$/, "") : item.key;
 						self.$triggerEvent("activateCollection", [coll, item.writable]);
 						self.update(coll, false);
 					}
@@ -427,26 +426,26 @@ eXide.browse.ResourceBrowser = (function () {
 			}
 		});
 
-		document.addEventListener("click", function() { ctxMenu.classList.remove("visible"); });
-		document.addEventListener("keydown", function(e) {
+		document.addEventListener("click", () => { ctxMenu.classList.remove("visible"); });
+		document.addEventListener("keydown", (e) => {
 			if (e.key === "Escape") ctxMenu.classList.remove("visible");
 		});
-	};
+	}
 
-	Constr.prototype._setupDragDrop = function() {
-		var self = this;
+    _setupDragDrop() {
+		const self = this;
 
-		this.scrollContainer.addEventListener("dragover", function(e) {
+		this.scrollContainer.addEventListener("dragover", (e) => {
 			e.preventDefault();
 			e.stopPropagation();
 			// Highlight collection row if hovering over one
-			self.tbody.querySelectorAll("tr.drag-highlight").forEach(function(el) {
+			self.tbody.querySelectorAll("tr.drag-highlight").forEach((el) => {
 				el.classList.remove("drag-highlight");
 			});
-			var tr = e.target.closest("tr");
+			const tr = e.target.closest("tr");
 			if (tr && tr.dataset.index) {
-				var idx = parseInt(tr.dataset.index, 10);
-				var item = self.data[idx];
+				const idx = parseInt(tr.dataset.index, 10);
+				const item = self.data[idx];
 				if (item && item.isCollection && item.name !== "..") {
 					tr.classList.add("drag-highlight");
 				}
@@ -454,55 +453,55 @@ eXide.browse.ResourceBrowser = (function () {
 			e.dataTransfer.dropEffect = "copy";
 		});
 
-		this.scrollContainer.addEventListener("dragleave", function(e) {
+		this.scrollContainer.addEventListener("dragleave", (e) => {
 			e.preventDefault();
 			e.stopPropagation();
-			self.tbody.querySelectorAll("tr.drag-highlight").forEach(function(el) {
+			self.tbody.querySelectorAll("tr.drag-highlight").forEach((el) => {
 				el.classList.remove("drag-highlight");
 			});
 		});
 
-		this.scrollContainer.addEventListener("drop", function(e) {
+		this.scrollContainer.addEventListener("drop", async (e) => {
 			e.preventDefault();
 			e.stopPropagation();
-			self.tbody.querySelectorAll("tr.drag-highlight").forEach(function(el) {
+			self.tbody.querySelectorAll("tr.drag-highlight").forEach((el) => {
 				el.classList.remove("drag-highlight");
 			});
 
 			if (!eXide.app.$checkLogin()) return;
-			var files = Array.from(e.dataTransfer.files);
+			const files = Array.from(e.dataTransfer.files);
 			if (files.length === 0) return;
 
 			// Determine target collection
-			var targetKey = self._collection;
-			var tr = e.target.closest("tr");
+			let targetKey = self._collection;
+			const tr = e.target.closest("tr");
 			if (tr && tr.dataset.index) {
-				var idx = parseInt(tr.dataset.index, 10);
-				var item = self.data[idx];
+				const idx = parseInt(tr.dataset.index, 10);
+				const item = self.data[idx];
 				if (item && item.isCollection && item.name !== "..") {
 					targetKey = item.key;
 				}
 			}
 
 			// Upload files
-			var promises = files.map(function(file) {
-				var filePath = targetKey + "/" + (file.webkitRelativePath || file.name);
-				return fetch(apiPath(filePath), {
+			const promises = files.map(async (file) => {
+				const filePath = `${targetKey}/${file.webkitRelativePath || file.name}`;
+				const response = await fetch(apiPath(filePath), {
 					method: "PUT",
 					headers: { "Content-Type": file.type || "application/octet-stream" },
 					body: file
-				}).then(function(r) { return r.json(); });
+				});
+				return response.json();
 			});
-			Promise.all(promises).then(function() {
-				self.reload();
-				eXide.util.message(files.length + " file(s) uploaded to " + targetKey);
-			});
+			await Promise.all(promises);
+			self.reload();
+			util.message(`${files.length} file(s) uploaded to ${targetKey}`);
 		});
-	};
+	}
 
-	Constr.prototype._setupKeyboardNav = function() {
-		var self = this;
-		this.scrollContainer.addEventListener("keydown", function(e) {
+    _setupKeyboardNav() {
+		const self = this;
+		this.scrollContainer.addEventListener("keydown", (e) => {
 			if (self.inEditor) return;
 
 			if ((e.metaKey && useragent.isMac) || (e.ctrlKey && !useragent.isMac)) {
@@ -547,35 +546,37 @@ eXide.browse.ResourceBrowser = (function () {
 						self._fireSelectionChanged();
 					}
 					break;
-				case 13: // enter
-					e.stopPropagation(); e.preventDefault();
-					var item = self.data[self._focusedRow];
-					if (!item) break;
-					if (item.isCollection) {
-						var coll;
-						if (item.name === "..")
-							coll = self._collection.replace(/\/[^\/]+$/, "");
-						else
-							coll = item.key;
-						self.$triggerEvent("activateCollection", [coll, item.writable]);
-						self.update(coll, false);
-					} else {
-						eXide.app.openSelectedDocument({
-							name: item.name,
-							path: item.key,
-							writable: item.writable,
-						});
-					}
-					break;
-				case 8: // backspace
-					e.stopPropagation(); e.preventDefault();
-					var p = self._collection.lastIndexOf("/");
-					if (p > 0 && self._collection != "/db") {
-						var parent = self._collection.substring(0, p);
-						self.$triggerEvent("activateCollection", [parent, true]);
-						self.update(parent, false);
-					}
-					break;
+				case 13: { // enter
+						e.stopPropagation(); e.preventDefault();
+						const item = self.data[self._focusedRow];
+						if (!item) break;
+						if (item.isCollection) {
+							let coll;
+							if (item.name === "..")
+								coll = self._collection.replace(/\/[^/]+$/, "");
+							else
+								coll = item.key;
+							self.$triggerEvent("activateCollection", [coll, item.writable]);
+							self.update(coll, false);
+						} else {
+							eXide.app.openSelectedDocument({
+								name: item.name,
+								path: item.key,
+								writable: item.writable,
+							});
+						}
+						break;
+				}
+				case 8: { // backspace
+						e.stopPropagation(); e.preventDefault();
+						const p = self._collection.lastIndexOf("/");
+						if (p > 0 && self._collection !== "/db") {
+							const parent = self._collection.substring(0, p);
+							self.$triggerEvent("activateCollection", [parent, true]);
+							self.update(parent, false);
+						}
+						break;
+				}
 				case 36: // home
 					e.stopPropagation(); e.preventDefault();
 					self.goto(0);
@@ -595,124 +596,125 @@ eXide.browse.ResourceBrowser = (function () {
 				case 33: // page up
 				case 34: // page down
 					break;
-				default:
-					e.stopPropagation(); e.preventDefault();
-					self.search += e.key;
-					if (self.searchTimeout) {
-						clearTimeout(self.searchTimeout);
-						self.searchTimeout = undefined;
-					}
-					var regex = new RegExp("^" + self.search, "i");
-					for (var i = self._focusedRow; i < self.data.length; i++) {
-						if (self.data[i] && regex.test(self.data[i].name)) {
-							self._focusedRow = i;
-							self._selectedIndices.clear();
-							self._selectedIndices.add(i);
-							self._updateSelectionDisplay();
-							self._scrollRowIntoView(i);
-							self._fireSelectionChanged();
-							break;
+				default: {
+						e.stopPropagation(); e.preventDefault();
+						self.search += e.key;
+						if (self.searchTimeout) {
+							clearTimeout(self.searchTimeout);
+							self.searchTimeout = undefined;
 						}
-					}
-					self.searchTimeout = setTimeout(function() {
-						self.search = "";
-					}, 2000);
-					break;
+						const regex = new RegExp(`^${self.search}`, "i");
+						for (let i = self._focusedRow; i < self.data.length; i++) {
+							if (self.data[i] && regex.test(self.data[i].name)) {
+								self._focusedRow = i;
+								self._selectedIndices.clear();
+								self._selectedIndices.add(i);
+								self._updateSelectionDisplay();
+								self._scrollRowIntoView(i);
+								self._fireSelectionChanged();
+								break;
+							}
+						}
+						self.searchTimeout = setTimeout(() => {
+							self.search = "";
+						}, 2000);
+						break;
+				}
 			}
 		});
-	};
+	}
 
-	Constr.prototype._resetAndLoad = function() {
+    _resetAndLoad() {
 		this.data = [];
 		this.totalRows = 0;
 		this._focusedRow = -1;
 		this._selectedIndices.clear();
 		this.tbody.innerHTML = "";
 		this._loadBatch(0);
-	};
+	}
 
-	Constr.prototype._loadBatch = function(startRow) {
-		var self = this;
+    async _loadBatch(startRow) {
+		const self = this;
 		if (this.loading) return;
 		this.loading = true;
 
-		var params = new URLSearchParams();
+		const params = new URLSearchParams();
 		params.set("start", startRow + 1);
 		params.set("count", BATCH_SIZE);
 		if (this._filter) {
 			params.set("filter", this._filter);
 		}
-		fetch(apiPath(this._collection) + "?" + params.toString())
-			.then(function(r) {
-				if (!r.ok) {
-					return r.json().then(
-						function(e) { throw new Error(e && e.error ? e.error : "HTTP " + r.status); },
-						function() { throw new Error("HTTP " + r.status); });
+		try {
+			const r = await fetch(`${apiPath(this._collection)}?${params.toString()}`);
+			if (!r.ok) {
+				let e;
+				try {
+					e = await r.json();
+				} catch {
+					throw new Error(`HTTP ${r.status}`);
 				}
-				return r.json();
-			})
-			.then(function(json) {
-				self.loading = false;
-				if (!json || !json.items) return;
+				throw new Error(e && e.error ? e.error : `HTTP ${r.status}`);
+			}
+			const json = await r.json();
+			self.loading = false;
+			if (!json || !json.items) return;
 
-				// Add parent ".." entry at position 0 when at start
-				var items = json.items.map(mapItem);
-				if (startRow === 0 && self._collection !== "/db") {
-					items.unshift({ name: "..", key: "", isCollection: true });
-					self.totalRows = json.total + 1;
-				} else {
-					self.totalRows = json.total + (self._collection !== "/db" ? 1 : 0);
-				}
+			// Add parent ".." entry at position 0 when at start
+			const items = json.items.map(mapItem);
+			if (startRow === 0 && self._collection !== "/db") {
+				items.unshift({ name: "..", key: "", isCollection: true });
+				self.totalRows = json.total + 1;
+			} else {
+				self.totalRows = json.total + (self._collection !== "/db" ? 1 : 0);
+			}
 
-				for (var i = 0; i < items.length; i++) {
-					var rowIdx = startRow + i;
-					self.data[rowIdx] = items[i];
-					self._renderRow(items[i], rowIdx);
-				}
+			for (let i = 0; i < items.length; i++) {
+				const rowIdx = startRow + i;
+				self.data[rowIdx] = items[i];
+				self._renderRow(items[i], rowIdx);
+			}
 
-				if (startRow === 0 && items.length > 0) {
-					self._focusedRow = 0;
-					self._selectedIndices.clear();
-					self._selectedIndices.add(0);
-					self._updateSelectionDisplay();
-					self._fireSelectionChanged();
-				}
-			})
-			.catch(function(err) {
-				self.loading = false;
-				eXide.util.error("Could not list collection: " +
-					(err && err.message ? err.message : err));
-			});
-	};
+			if (startRow === 0 && items.length > 0) {
+				self._focusedRow = 0;
+				self._selectedIndices.clear();
+				self._selectedIndices.add(0);
+				self._updateSelectionDisplay();
+				self._fireSelectionChanged();
+			}
+		} catch (err) {
+			self.loading = false;
+			util.error(`Could not list collection: ${err && err.message ? err.message : err}`);
+		}
+	}
 
-	Constr.prototype._renderRow = function(item, index) {
-		var tr = document.createElement("tr");
+    _renderRow(item, index) {
+		const tr = document.createElement("tr");
 		tr.dataset.index = index;
 		tr.dataset.key = item.key || "";
 
-		var tdName = document.createElement("td");
+		const tdName = document.createElement("td");
 		tdName.className = "col-name";
 		if (item.isCollection) tdName.classList.add("collection");
-		var icon = document.createElement("i");
+		const icon = document.createElement("i");
 		icon.className = item.isCollection
 			? "fa fa-folder browse-icon"
-			: "fa " + fileIcon(item) + " browse-icon";
+			: `fa ${fileIcon(item)} browse-icon`;
 		tdName.appendChild(icon);
 		tdName.appendChild(document.createTextNode(item.name));
 
-		var tdPerm = document.createElement("td");
+		const tdPerm = document.createElement("td");
 		tdPerm.className = "col-permissions";
 		tdPerm.textContent = item.permissions || "";
 
-		var tdOwner = document.createElement("td");
+		const tdOwner = document.createElement("td");
 		tdOwner.className = "col-owner";
 		tdOwner.textContent = item.owner || "";
 
-		var tdGroup = document.createElement("td");
+		const tdGroup = document.createElement("td");
 		tdGroup.className = "col-group";
 		tdGroup.textContent = item.group || "";
 
-		var tdMod = document.createElement("td");
+		const tdMod = document.createElement("td");
 		tdMod.className = "col-lastmod";
 		tdMod.textContent = item["last-modified"] || "";
 
@@ -722,12 +724,12 @@ eXide.browse.ResourceBrowser = (function () {
 		tr.appendChild(tdGroup);
 		tr.appendChild(tdMod);
 		this.tbody.appendChild(tr);
-	};
+	}
 
-	Constr.prototype._updateSelectionDisplay = function() {
-		var rows = this.tbody.querySelectorAll("tr");
-		for (var i = 0; i < rows.length; i++) {
-			var idx = parseInt(rows[i].dataset.index, 10);
+    _updateSelectionDisplay() {
+		const rows = this.tbody.querySelectorAll("tr");
+		for (let i = 0; i < rows.length; i++) {
+			const idx = parseInt(rows[i].dataset.index, 10);
 			if (this._selectedIndices.has(idx)) {
 				rows[i].classList.add("selected");
 				rows[i].setAttribute("aria-selected", "true");
@@ -741,58 +743,58 @@ eXide.browse.ResourceBrowser = (function () {
 				rows[i].classList.remove("focused");
 			}
 		}
-	};
+	}
 
-	Constr.prototype._scrollRowIntoView = function(index) {
-		var row = this.tbody.querySelector("tr[data-index=\"" + index + "\"]");
+    _scrollRowIntoView(index) {
+		const row = this.tbody.querySelector(`tr[data-index="${index}"]`);
 		if (row) {
 			row.scrollIntoView({ block: "nearest" });
 		}
-	};
+	}
 
-	Constr.prototype._fireSelectionChanged = function() {
-		var rows = this.getSelectedRows();
-		var enableWrite = true;
-		for (var i = 0; i < rows.length; i++) {
+    _fireSelectionChanged() {
+		const rows = this.getSelectedRows();
+		let enableWrite = true;
+		for (let i = 0; i < rows.length; i++) {
 			if (!rows[i].writable) {
 				enableWrite = false;
 				break;
 			}
 		}
-		var doc = (rows.length === 1 && !rows[0].isCollection) ? rows[0] : null;
+		const doc = (rows.length === 1 && !rows[0].isCollection) ? rows[0] : null;
 		this.$triggerEvent("activate", [doc, enableWrite]);
-	};
+	}
 
-	Constr.prototype.getSelectedRows = function() {
-		var result = [];
-		var self = this;
-		this._selectedIndices.forEach(function(idx) {
+    getSelectedRows() {
+		const result = [];
+		const self = this;
+		this._selectedIndices.forEach((idx) => {
 			if (self.data[idx]) result.push(self.data[idx]);
 		});
 		return result;
-	};
+	}
 
-    Constr.prototype.setCollection = function(collection) {
+    setCollection(collection) {
         this._collection = collection;
 		this._filter = "";
 		this.filterInput.value = "";
         this._resetAndLoad();
         this.updateBreadcrumbs();
-    };
+    }
 
-    Constr.prototype.updateBreadcrumbs = function() {
+    updateBreadcrumbs() {
         this.breadcrumbs.innerHTML = "";
-        var self = this;
-        var parts = this._collection.split("/");
+        const self = this;
+        let parts = this._collection.split("/");
 		parts = parts.map(part => decodeURI(part));
-        var span = document.createElement("span");
+        const span = document.createElement("span");
         span.appendChild(document.createTextNode("/"));
-        var path = "/";
-        for (var i = 0; i < parts.length; i++) {
-            var part = parts[i];
+        let path = "/";
+        for (let i = 0; i < parts.length; i++) {
+            const part = parts[i];
             if (part && part.length > 0) {
-                path += part + "/";
-                var a = document.createElement("a");
+                path += `${part}/`;
+                const a = document.createElement("a");
                 a.href = "#";
                 a.textContent = part;
                 a.dataset.collection = path;
@@ -805,52 +807,52 @@ eXide.browse.ResourceBrowser = (function () {
             }
         }
         this.breadcrumbs.appendChild(span);
-    };
+    }
 
-	Constr.prototype.setMode = function(value) {
+    setMode(value) {
         this.mode = value;
 		this._rowSelection = (value === "manage") ? "multiple" : "single";
-	};
+	}
 
-	Constr.prototype.resize = function () {
+    resize() {
 		this.reload(true);
-	};
+	}
 
-	Constr.prototype.update = function(collection, reload) {
+    update(collection, reload) {
         if (!reload && collection === this._collection)
             return;
 		console.log("Opening resources for %s", collection);
         this.setCollection(collection);
-        document.querySelectorAll('input[name="collection"]').forEach(function(el) {
+        document.querySelectorAll('input[name="collection"]').forEach((el) => {
             el.value = collection;
         });
         this.search = "";
-	};
+	}
 
-	Constr.prototype.hasSelection = function () {
+    hasSelection() {
 		return this._selectedIndices.size > 0;
-	};
+	}
 
-    Constr.prototype.getSelected = function() {
-		var rows = this.getSelectedRows();
+    getSelected() {
+		const rows = this.getSelectedRows();
 		return rows.length > 0 ? rows : null;
-    };
+    }
 
-	Constr.prototype.startEditing = function() {
+    startEditing() {
 		if (this._focusedRow < 0) return;
-		var item = this.data[this._focusedRow];
+		const item = this.data[this._focusedRow];
 		if (!item) return;
 
-		var self = this;
+		const self = this;
 		this.inEditor = true;
-		var row = this.tbody.querySelector("tr[data-index=\"" + this._focusedRow + "\"]");
+		const row = this.tbody.querySelector(`tr[data-index="${this._focusedRow}"]`);
 		if (!row) return;
-		var cell = row.querySelector(".col-name");
+		const cell = row.querySelector(".col-name");
 		if (!cell) return;
 
-		var oldValue = item.name;
-		var finished = false;
-		var input = document.createElement("input");
+		const oldValue = item.name;
+		let finished = false;
+		const input = document.createElement("input");
 		input.type = "text";
 		input.className = "browse-inline-edit";
 		input.value = oldValue;
@@ -862,19 +864,19 @@ eXide.browse.ResourceBrowser = (function () {
 		function finish(commit) {
 			if (finished) return;
 			finished = true;
-			var newValue = input.value;
+			const newValue = input.value;
 			cell.textContent = commit && newValue ? newValue : oldValue;
-			setTimeout(function() { self.inEditor = false; }, 200);
+			setTimeout(() => { self.inEditor = false; }, 200);
 			if (commit && newValue && newValue !== oldValue) {
-				var renamePath = self._collection + "/" + oldValue;
+				const renamePath = `${self._collection}/${oldValue}`;
 				fetch(apiPath(renamePath), {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ action: "rename", target: newValue })
-				}).then(function(r) { return r.json(); })
-				.then(function(data) {
+				}).then((r) => { return r.json(); })
+				.then((data) => {
 					if (data.error) {
-						eXide.util.Dialog.warning("Rename Error", data.error);
+						Dialog.warning("Rename Error", data.error);
 					}
 					self.reload();
 				});
@@ -882,164 +884,159 @@ eXide.browse.ResourceBrowser = (function () {
 			self.scrollContainer.focus();
 		}
 
-		input.addEventListener("keydown", function(e) {
+		input.addEventListener("keydown", (e) => {
 			if (e.which === 13) { e.preventDefault(); finish(true); }
 			if (e.which === 27) { e.preventDefault(); finish(false); }
 		});
-		input.addEventListener("blur", function() {
+		input.addEventListener("blur", () => {
 			finish(true);
 		});
-	};
+	}
 
-    Constr.prototype.createCollection = function () {
-    	var self = this;
+    createCollection() {
+    	const self = this;
 		if (!eXide.app.$checkLogin())
 			return;
-		eXide.util.Dialog.input("Create Collection",
+		Dialog.input("Create Collection",
 			"<label for=\"collection\">Name: </label>" +
 			"<input type=\"text\" name=\"collection\" id=\"eXide-browse-collection-name\"/>",
-			function () {
-			    var spinner = document.getElementById("eXide-browse-spinner");
+			async () => {
+			    const spinner = document.getElementById("eXide-browse-spinner");
 			    spinner.style.display = "";
-				fetch(apiPath(self._collection), {
+				const response = await fetch(apiPath(self._collection), {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({
 						action: "create",
 						name: document.getElementById("eXide-browse-collection-name").value
 					})
-				}).then(function(r) { return r.json(); })
-				.then(function (data) {
-					spinner.style.display = "none";
-					if (data.error) {
-						eXide.util.Dialog.warning("Create Collection Error", data.error);
-					} else {
-						self.reload();
-					}
 				});
+				const data = await response.json();
+				spinner.style.display = "none";
+				if (data.error) {
+					Dialog.warning("Create Collection Error", data.error);
+				} else {
+					self.reload();
+				}
 			},
 			{ action: "Create" }
 		);
-	};
+	}
 
-	Constr.prototype.deleteCollection = function () {
-		var self = this;
-		eXide.util.Dialog.input("Confirm Deletion", "Are you sure you want to delete collection " + self.selected + "?",
-			function () {
-			    var spinner = document.getElementById("eXide-browse-spinner");
+    deleteCollection() {
+		const self = this;
+		Dialog.input("Confirm Deletion", `Are you sure you want to delete collection ${self.selected}?`,
+			async () => {
+			    const spinner = document.getElementById("eXide-browse-spinner");
 			    spinner.style.display = "";
-				fetch(apiPath(self._collection), { method: "DELETE" })
-				.then(function(r) { return r.json(); })
-				.then(function (data) {
-					spinner.style.display = "none";
-					if (data.error) {
-						eXide.util.Dialog.warning("Delete Collection Error", data.error);
-					} else {
-						self.reload();
-					}
-				});
+				const response = await fetch(apiPath(self._collection), { method: "DELETE" });
+				const data = await response.json();
+				spinner.style.display = "none";
+				if (data.error) {
+					Dialog.warning("Delete Collection Error", data.error);
+				} else {
+					self.reload();
+				}
 		}, { action: "Delete", destructive: true });
-	};
+	}
 
-	Constr.prototype.deleteResource = function(row) {
-		var selected = row ? [row] : this.getSelectedRows();
-		if (selected.length == 0) {
+    deleteResource(row) {
+		const selected = row ? [row] : this.getSelectedRows();
+		if (selected.length === 0) {
 			return;
 		}
-		var resources = [];
-		for (var i = 0; i < selected.length; i++) {
+		const resources = [];
+		for (let i = 0; i < selected.length; i++) {
 			resources.push(selected[i].key);
 		}
 		console.log('resources to delete: %o', selected);
-		var self = this;
-		eXide.util.Dialog.input("Confirm Deletion", "Are you sure you want to delete the selected resources?",
-				function () {
-				    var spinner = document.getElementById("eXide-browse-spinner");
+		const self = this;
+		Dialog.input("Confirm Deletion", "Are you sure you want to delete the selected resources?",
+				async () => {
+				    const spinner = document.getElementById("eXide-browse-spinner");
 				    spinner.style.display = "";
-					var promises = resources.map(function(r) {
-						return fetch(apiPath(r), { method: "DELETE" })
-							.then(function(resp) { return resp.json(); });
+					const promises = resources.map(async (r) => {
+						const resp = await fetch(apiPath(r), { method: "DELETE" });
+						return resp.json();
 					});
-					Promise.all(promises).then(function (results) {
-						spinner.style.display = "none";
-						self.reload();
-						var err = results.find(function(d) { return d.error; });
-						if (err) {
-							eXide.util.Dialog.warning("Delete Resource Error", err.error);
-						}
-					});
+					const results = await Promise.all(promises);
+					spinner.style.display = "none";
+					self.reload();
+					const err = results.find((d) => { return d.error; });
+					if (err) {
+						Dialog.warning("Delete Resource Error", err.error);
+					}
 		}, { action: "Delete", destructive: true });
-	};
+	}
 
-    Constr.prototype.properties = function() {
+    properties() {
 		if (!eXide.app.$checkLogin())
 			return;
-		var selected = this.getSelectedRows();
-    	if (selected.length == 0) {
+		const selected = this.getSelectedRows();
+    	if (selected.length === 0) {
 			return;
 		}
-		var resources = [];
-		for (var i = 0; i < selected.length; i++) {
-            if (selected[i].name != "..") {
+		const resources = [];
+		for (let i = 0; i < selected.length; i++) {
+            if (selected[i].name !== "..") {
 			    resources.push(selected[i].key);
             }
 		}
         if (resources.length > 0) {
-            var contentEl = document.getElementById("resource-properties-content");
-            var propsPromise = fetch(apiPath(resources[0])).then(function(r) { return r.json(); });
-            var accountsPromise = fetch("api/admin/accounts").then(function(r) { return r.ok ? r.json() : { users: [], groups: [] }; }).catch(function() { return { users: [], groups: [] }; });
-            Promise.all([propsPromise, accountsPromise]).then(function(results) {
-                var data = results[0];
-                var accounts = results[1];
+            const contentEl = document.getElementById("resource-properties-content");
+            const propsPromise = fetch(apiPath(resources[0])).then((r) => { return r.json(); });
+            const accountsPromise = fetch("api/admin/accounts").then((r) => { return r.ok ? r.json() : { users: [], groups: [] }; }).catch(() => { return { users: [], groups: [] }; });
+            Promise.all([propsPromise, accountsPromise]).then((results) => {
+                const data = results[0];
+                const accounts = results[1];
                 contentEl.innerHTML = buildPropertiesForm(data, accounts);
             });
             this.propertiesDialog.open();
         }
-    };
+    }
 
-    Constr.prototype.cut = function() {
+    cut() {
         this.clipboardMode = "move";
         this.copy0();
-    };
+    }
 
-    Constr.prototype.copy = function() {
+    copy() {
       this.clipboardMode = "copy";
       this.copy0();
-    };
+    }
 
-    Constr.prototype.copy0 = function() {
-		var selected = this.getSelectedRows();
-		if (selected.length == 0) {
+    copy0() {
+		const selected = this.getSelectedRows();
+		if (selected.length === 0) {
 			return;
 		}
         this.clipboard = [];
-		for (var i = 0; i < selected.length; i++) {
+		for (let i = 0; i < selected.length; i++) {
             this.clipboard.push(selected[i].key);
 		}
         console.log("Clipboard: %o", this.clipboard);
-    };
+    }
 
-    Constr.prototype.paste = function() {
-        var self = this;
+    async paste() {
+        const self = this;
         console.log("Pasting resources %o to %s in mode %s", this.clipboard, this._collection, this.clipboardMode);
-        fetch(apiPath(this._collection), {
+        const response = await fetch(apiPath(this._collection), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 action: this.clipboardMode,
                 sources: this.clipboard
             })
-        }).then(function(r) { return r.json(); })
-        .then(function (data) {
-            if (data.error) {
-                eXide.util.Dialog.warning("Paste Error", data.error);
-            } else {
-                self.reload();
-            }
         });
-    };
+        const data = await response.json();
+        if (data.error) {
+            Dialog.warning("Paste Error", data.error);
+        } else {
+            self.reload();
+        }
+    }
 
-    Constr.prototype.goto = function(row) {
+    goto(row) {
 		if (row < 0 || row >= this.data.length) return;
 		this._focusedRow = row;
 		this._selectedIndices.clear();
@@ -1047,214 +1044,210 @@ eXide.browse.ResourceBrowser = (function () {
 		this._updateSelectionDisplay();
 		this._scrollRowIntoView(row);
 		this._fireSelectionChanged();
-    };
+    }
 
-    Constr.prototype.focus = function() {
+    focus() {
         this.scrollContainer.focus();
-    };
+    }
 
-	Constr.prototype.reload = function(skipSync) {
+    reload(skipSync) {
 		this.update(this._collection, true);
 		if (!skipSync) {
 			eXide.app.syncDirectory(this._collection);
 		}
-	};
-
-	return Constr;
-}());
-
-eXide.namespace("eXide.browse.Upload");
+	}
+}
 
 /**
  * File upload widget
  */
-eXide.browse.Upload = (function () {
+function isDirUploadSupported() {
+    const tmpInput = document.createElement("input");
+    return ("webkitdirectory" in tmpInput
+        || "mozdirectory" in tmpInput
+        || "odirectory" in tmpInput
+        || "msdirectory" in tmpInput
+        || "directory" in tmpInput);
+}
 
-	function isDirUploadSupported() {
-	    var tmpInput = document.createElement("input");
-	    return ("webkitdirectory" in tmpInput
-	        || "mozdirectory" in tmpInput
-	        || "odirectory" in tmpInput
-	        || "msdirectory" in tmpInput
-	        || "directory" in tmpInput);
-	}
+function uploadFiles(fileInput, collectionInput, deployInput, filesTable, thead, progressAll, spinner) {
+    fileInput.addEventListener("change", () => {
+        const files = Array.from(fileInput.files);
+        if (files.length === 0) return;
 
-	function uploadFiles(fileInput, collectionInput, deployInput, filesTable, thead, progressAll, spinner) {
-	    fileInput.addEventListener("change", function() {
-	        var files = Array.from(fileInput.files);
-	        if (files.length === 0) return;
+        thead.style.display = "";
+        spinner.style.display = "";
 
-	        thead.style.display = "";
-	        spinner.style.display = "";
+        let totalSize = 0;
+        let loadedSize = 0;
+        files.forEach((f) => { totalSize += f.size; });
 
-	        var totalSize = 0;
-	        var loadedSize = 0;
-	        files.forEach(function(f) { totalSize += f.size; });
+        const rows = filesTable.querySelectorAll("tr");
+        let count = rows.length;
 
-	        var rows = filesTable.querySelectorAll("tr");
-	        var count = rows.length;
+        const promises = [];
+        files.forEach((file) => {
+            if (file.name === ".") return;
 
-	        var promises = [];
-	        files.forEach(function(file) {
-	            if (file.name === ".") return;
+            let path = file.name;
+            if (file.webkitRelativePath) {
+                path = file.webkitRelativePath;
+            }
 
-	            var path = file.name;
-	            if (file.webkitRelativePath) {
-	                path = file.webkitRelativePath;
-	            }
+            let node = null;
+            if (count === 200) {
+                const tr = document.createElement("tr");
+                const td = document.createElement("td");
+                td.colSpan = 3;
+                td.textContent = "Only 200 files are shown. More follow...";
+                tr.appendChild(td);
+                filesTable.appendChild(tr);
+                count++;
+            } else if (count < 200) {
+                node = document.createElement("tr");
+                node.dataset.name = path;
+                const tdName = document.createElement("td");
+                tdName.textContent = file.name;
+                const tdSize = document.createElement("td");
+                tdSize.textContent = file.size;
+                const tdProg = document.createElement("td");
+                tdProg.className = "file_upload_progress";
+                const progBar = document.createElement("div");
+                progBar.className = "ui-progressbar-value";
+                progBar.style.width = "0%";
+                tdProg.appendChild(progBar);
+                node.appendChild(tdName);
+                node.appendChild(tdSize);
+                node.appendChild(tdProg);
+                filesTable.appendChild(node);
+                count++;
+            }
 
-	            var node = null;
-	            if (count === 200) {
-	                var tr = document.createElement("tr");
-	                var td = document.createElement("td");
-	                td.colSpan = 3;
-	                td.textContent = "Only 200 files are shown. More follow...";
-	                tr.appendChild(td);
-	                filesTable.appendChild(tr);
-	                count++;
-	            } else if (count < 200) {
-	                node = document.createElement("tr");
-	                node.dataset.name = path;
-	                var tdName = document.createElement("td");
-	                tdName.textContent = file.name;
-	                var tdSize = document.createElement("td");
-	                tdSize.textContent = file.size;
-	                var tdProg = document.createElement("td");
-	                tdProg.className = "file_upload_progress";
-	                var progBar = document.createElement("div");
-	                progBar.className = "ui-progressbar-value";
-	                progBar.style.width = "0%";
-	                tdProg.appendChild(progBar);
-	                node.appendChild(tdName);
-	                node.appendChild(tdSize);
-	                node.appendChild(tdProg);
-	                filesTable.appendChild(node);
-	                count++;
-	            }
+            const uploadPath = `${collectionInput.value}/${path}`;
 
-	            var uploadPath = collectionInput.value + "/" + path;
+            const p = new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open("PUT", apiPath(uploadPath));
+                xhr.upload.addEventListener("progress", (evt) => {
+                    if (evt.lengthComputable) {
+                        const pct = Math.round(evt.loaded / evt.total * 100);
+                        const row = filesTable.querySelector(`tr[data-name="${CSS.escape(path)}"]`);
+                        if (row) {
+                            const bar = row.querySelector(".ui-progressbar-value");
+                            if (bar) bar.style.width = `${pct}%`;
+                        }
+                    }
+                });
+                xhr.onload = function() {
+                    loadedSize += file.size;
+                    const overallPct = Math.round(loadedSize / totalSize * 100);
+                    progressAll.style.width = `${overallPct}%`;
+                    progressAll.textContent = `${overallPct}%`;
+                    if (node) node.remove();
+                    if (overallPct >= 100) {
+                        filesTable.innerHTML = "";
+                        spinner.style.display = "none";
+                    }
+                    resolve();
+                };
+                xhr.onerror = function() {
+                    console.log("Upload error for file: ", file.name);
+                    reject();
+                };
+                xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+                xhr.send(file);
+            });
+            promises.push(p);
+        });
 
-	            var p = new Promise(function(resolve, reject) {
-	                var xhr = new XMLHttpRequest();
-	                xhr.open("PUT", apiPath(uploadPath));
-	                xhr.upload.addEventListener("progress", function(evt) {
-	                    if (evt.lengthComputable) {
-	                        var pct = Math.round(evt.loaded / evt.total * 100);
-	                        var row = filesTable.querySelector('tr[data-name="' + CSS.escape(path) + '"]');
-	                        if (row) {
-	                            var bar = row.querySelector(".ui-progressbar-value");
-	                            if (bar) bar.style.width = pct + "%";
-	                        }
-	                    }
-	                });
-	                xhr.onload = function() {
-	                    loadedSize += file.size;
-	                    var overallPct = Math.round(loadedSize / totalSize * 100);
-	                    progressAll.style.width = overallPct + "%";
-	                    progressAll.textContent = overallPct + "%";
-	                    if (node) node.remove();
-	                    if (overallPct >= 100) {
-	                        filesTable.innerHTML = "";
-	                        spinner.style.display = "none";
-	                    }
-	                    resolve();
-	                };
-	                xhr.onerror = function() {
-	                    console.log("Upload error for file: ", file.name);
-	                    reject();
-	                };
-	                xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
-	                xhr.send(file);
-	            });
-	            promises.push(p);
-	        });
+        Promise.all(promises).then(() => {
+            progressAll.textContent = "";
+            progressAll.style.width = "0%";
+            // If deploy checkbox is checked, install .xar files as packages
+            if (deployInput.checked) {
+                const xarFiles = files.filter((f) => { return /\.xar$/i.test(f.name); });
+                xarFiles.forEach((f) => {
+                    fetch("api/packages", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/octet-stream" },
+                        body: f
+                    });
+                });
+            }
+        });
 
-	        Promise.all(promises).then(function() {
-	            progressAll.textContent = "";
-	            progressAll.style.width = "0%";
-	            // If deploy checkbox is checked, install .xar files as packages
-	            if (deployInput.checked) {
-	                var xarFiles = files.filter(function(f) { return /\.xar$/i.test(f.name); });
-	                xarFiles.forEach(function(f) {
-	                    fetch("api/packages", {
-	                        method: "POST",
-	                        headers: { "Content-Type": "application/octet-stream" },
-	                        body: f
-	                    });
-	                });
-	            }
-	        });
+        fileInput.value = "";
+    });
+}
 
-	        fileInput.value = "";
-	    });
-	}
+function initDragDrop(dropzone, fileInput) {
+    if (!dropzone) return;
+    dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.add("drag-over");
+    });
+    dropzone.addEventListener("dragleave", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.remove("drag-over");
+    });
+    dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.remove("drag-over");
+        fileInput.files = e.dataTransfer.files;
+        fileInput.dispatchEvent(new Event("change"));
+    });
+}
 
-	function initDragDrop(dropzone, fileInput) {
-	    if (!dropzone) return;
-	    dropzone.addEventListener("dragover", function(e) {
-	        e.preventDefault();
-	        e.stopPropagation();
-	        dropzone.classList.add("drag-over");
-	    });
-	    dropzone.addEventListener("dragleave", function(e) {
-	        e.preventDefault();
-	        e.stopPropagation();
-	        dropzone.classList.remove("drag-over");
-	    });
-	    dropzone.addEventListener("drop", function(e) {
-	        e.preventDefault();
-	        e.stopPropagation();
-	        dropzone.classList.remove("drag-over");
-	        fileInput.files = e.dataTransfer.files;
-	        fileInput.dispatchEvent(new Event("change"));
-	    });
-	}
-
-	Constr = function () {
-		var self = this;
+export class Upload extends Sender {
+    constructor() {
+		super();
+		const self = this;
 		this.container = document.getElementById("upload-dialog");
 
 		this.events = {
 			"done": []
 		};
 
-		var progressAll = document.getElementById("progress-all");
+		const progressAll = document.getElementById("progress-all");
 		if (progressAll) {
 		    progressAll.textContent = "";
 		    progressAll.style.width = "0%";
 		}
 
-		var filesTable = document.getElementById("files");
-		var thead = this.container.querySelector("#file_upload_table thead");
-		var spinner = null; // no spinner in standalone dialog
-		var collectionInput = this.container.querySelector('input[name="collection"]');
-		var deployInput = this.container.querySelector('input[name="deploy"]');
+		const filesTable = document.getElementById("files");
+		const thead = this.container.querySelector("#file_upload_table thead");
+		const spinner = null; // no spinner in standalone dialog
+		const collectionInput = this.container.querySelector('input[name="collection"]');
+		const deployInput = this.container.querySelector('input[name="deploy"]');
 
-		var fileUploadInput = document.getElementById("file_upload");
+		const fileUploadInput = document.getElementById("file_upload");
 		if (fileUploadInput) {
 		    uploadFiles(fileUploadInput, collectionInput, deployInput, filesTable, thead || document.createElement("thead"), progressAll || document.createElement("div"), spinner);
-		    var dropzone = this.container.querySelector(".file_upload_drop");
+		    const dropzone = this.container.querySelector(".file_upload_drop");
 		    initDragDrop(dropzone, fileUploadInput);
 		}
 
 		if (isDirUploadSupported()) {
-		    var dirUploadInput = document.getElementById("dir_upload");
+		    const dirUploadInput = document.getElementById("dir_upload");
 		    if (dirUploadInput) {
 		        uploadFiles(dirUploadInput, collectionInput, deployInput, filesTable, thead || document.createElement("thead"), progressAll || document.createElement("div"), spinner);
 		    }
 		} else {
-		    var dirUpload = document.getElementById("dir_upload");
+		    const dirUpload = document.getElementById("dir_upload");
 		    if (dirUpload && dirUpload.parentNode) {
 		        dirUpload.parentNode.style.display = "none";
 		    }
 		}
 
-		this._dialog = eXide.util.DialogManager.create(this.container, {
+		this._dialog = DialogManager.create(this.container, {
 			title: "Upload Files",
 			modal: true,
 			width: 500,
 			buttons: {
-				"Close": function() {
+				"Close"() {
 					this.close();
 					filesTable.innerHTML = "";
 					self.$triggerEvent("done", []);
@@ -1263,53 +1256,46 @@ eXide.browse.Upload = (function () {
 		});
 	}
 
-    // Extend eXide.events.Sender for event support
-    eXide.util.oop.inherit(Constr, eXide.events.Sender);
-
-	Constr.prototype.open = function() {
+    open() {
 		this._dialog.open();
-	};
+	}
 
-	Constr.prototype.update = function(collection) {
-        var filesTable = document.getElementById("files");
+    update(collection) {
+        const filesTable = document.getElementById("files");
         if (filesTable) filesTable.innerHTML = "";
-        var thead = this.container.querySelector("#file_upload_table thead");
+        const thead = this.container.querySelector("#file_upload_table thead");
         if (thead) thead.style.display = "none";
-		var collectionInput = this.container.querySelector('input[name="collection"]');
+		const collectionInput = this.container.querySelector('input[name="collection"]');
 		if (collectionInput) collectionInput.value = collection;
-	};
-
-	return Constr;
-}());
-
-eXide.namespace("eXide.browse.Browser");
+	}
+}
 
 /**
  * Main interface for the open and save dialogs. Uses
  * a ResourceBrowser within a panel.
  */
-eXide.browse.Browser = (function () {
+function createButton(toolbar, title, id, index, imgPath) {
+    const button = document.createElement("button");
+	button.title = title;
+	button.id = `eXide-browse-toolbar-${id}`;
+	button.tabindex = index;
+	const img = document.createElement("span");
+	img.className = `fa fa-lg fa-${imgPath}`;
+	button.appendChild(img);
+	toolbar.appendChild(button);
+    return button;
+}
 
-    function createButton(toolbar, title, id, index, imgPath) {
-        var button = document.createElement("button");
-    	button.title = title;
-		button.id = "eXide-browse-toolbar-" + id;
-		button.tabindex = index;
-		var img = document.createElement("span");
-		img.className = "fa fa-lg fa-" + imgPath;
-		button.appendChild(img);
-		toolbar.appendChild(button);
-        return button;
-    }
-
-	Constr = function (container) {
-		var self = this;
+export class Browser extends Sender {
+    constructor(container) {
+		super();
+		const self = this;
         this.mode = "open";
 
-		var toolbar = container.querySelector(".eXide-browse-toolbar");
+		const toolbar = container.querySelector(".eXide-browse-toolbar");
 
-		var button = createButton(toolbar, "Reload", "reload", 1, "refresh");
-		button.addEventListener("click", function (ev) {
+		let button = createButton(toolbar, "Reload", "reload", 1, "refresh");
+		button.addEventListener("click", (ev) => {
             self.resources.reload(true);
 		});
 
@@ -1319,36 +1305,36 @@ eXide.browse.Browser = (function () {
 		});
 
         this.btnCreateCollection = createButton(toolbar, "Create Collection", "create", 3, "folder-o");
-		this.btnCreateCollection.addEventListener("click", function (ev) {
+		this.btnCreateCollection.addEventListener("click", (ev) => {
 			ev.preventDefault();
 			self.resources.createCollection();
 		});
 
 		this.btnUpload = createButton(toolbar, "Upload Files", "upload", 4, "cloud-upload");
-		this.btnUpload.addEventListener("click", function (ev) {
+		this.btnUpload.addEventListener("click", (ev) => {
 			ev.preventDefault();
 			self.upload.open();
 		});
 
 		this.btnDeleteResource = createButton(toolbar, "Delete", "delete-resource", 5, "trash-o");
-		this.btnDeleteResource.addEventListener("click", function (ev) {
+		this.btnDeleteResource.addEventListener("click", (ev) => {
 			ev.preventDefault();
 			self.deleteSelected();
 		});
 
         this.btnProperties = createButton(toolbar, "Properties", "properties", 10, "info");
-        this.btnProperties.addEventListener("click", function(ev) {
+        this.btnProperties.addEventListener("click", (ev) => {
             ev.preventDefault();
             self.resources.properties();
         });
 
 		button = createButton(toolbar, "Open Selected", "open", 6, "folder-open-o");
-		button.addEventListener("click", function (ev) {
+		button.addEventListener("click", (ev) => {
 			ev.preventDefault();
-			var rows = self.resources.getSelectedRows();
+			const rows = self.resources.getSelectedRows();
 			if (rows.length === 1 && rows[0].isCollection) {
-				var coll = rows[0].name === ".." ?
-					self.resources._collection.replace(/\/[^\/]+$/, "") :
+				const coll = rows[0].name === ".." ?
+					self.resources._collection.replace(/\/[^/]+$/, "") :
 					rows[0].key;
 				self.resources.update(coll, false);
 			} else {
@@ -1357,7 +1343,7 @@ eXide.browse.Browser = (function () {
 		});
 
 		button = createButton(toolbar, "Download Selected", "download", 11, "download");
-		button.addEventListener("click", function (ev) {
+		button.addEventListener("click", (ev) => {
 			ev.preventDefault();
 			const selected = self.resources.getSelected();
 			eXide.app.downloadSelectedResources(selected, false);
@@ -1369,8 +1355,8 @@ eXide.browse.Browser = (function () {
 
 		this.selection = container.querySelector(".eXide-browse-form input");
 		this.container = container;
-		this.resources = new eXide.browse.ResourceBrowser(container, container);
-		this.upload = new eXide.browse.Upload();
+		this.resources = new ResourceBrowser(container, container);
+		this.upload = new Upload();
 
 		this.resources.addEventListener("activate", this, this.onActivateResource);
 		this.resources.addEventListener("activateCollection", this, this.onActivateCollection);
@@ -1384,37 +1370,34 @@ eXide.browse.Browser = (function () {
 			this.reload();
 		});
 
-        this.btnCopy.addEventListener("click", function (ev) {
+        this.btnCopy.addEventListener("click", (ev) => {
     		ev.preventDefault();
 			self.resources.copy();
 		});
-        this.btnCut.addEventListener("click", function (ev) {
+        this.btnCut.addEventListener("click", (ev) => {
         	ev.preventDefault();
 			self.resources.cut();
 		});
-        this.btnPaste.addEventListener("click", function (ev) {
+        this.btnPaste.addEventListener("click", (ev) => {
         	ev.preventDefault();
 			self.resources.paste();
 		});
-		var spinner = document.getElementById("eXide-browse-spinner");
+		const spinner = document.getElementById("eXide-browse-spinner");
 		if (spinner) spinner.style.display = "none";
-	};
+	}
 
-	// Extend eXide.events.Sender for event support
-    eXide.util.oop.inherit(Constr, eXide.events.Sender);
-
-	Constr.prototype.init = function() {
+    init() {
 		this.resources.resize();
 		this.resources.reload();
-	};
+	}
 
-	Constr.prototype.reload = function(buttons, mode) {
+    reload(buttons, mode) {
 		if (buttons) {
-			this.container.querySelectorAll(".eXide-browse-toolbar button").forEach(function(btn) {
+			this.container.querySelectorAll(".eXide-browse-toolbar button").forEach((btn) => {
 				btn.style.display = "none";
 			});
-			for (var i = 0; i < buttons.length; i++) {
-				var btn = document.getElementById("eXide-browse-toolbar-" + buttons[i]);
+			for (let i = 0; i < buttons.length; i++) {
+				const btn = document.getElementById(`eXide-browse-toolbar-${buttons[i]}`);
 				if (btn) btn.style.display = "";
 			}
 		}
@@ -1423,7 +1406,7 @@ eXide.browse.Browser = (function () {
         }
         this.resources.setMode(mode);
         this.resources.reload(true);
-		var browseForm = this.container.querySelector(".eXide-browse-form");
+		const browseForm = this.container.querySelector(".eXide-browse-form");
 		if (this.mode === "save") {
 			browseForm.style.display = "";
 			browseForm.focus();
@@ -1433,37 +1416,37 @@ eXide.browse.Browser = (function () {
 
 		this.resize();
 		this.selection.value = "";
-	};
+	}
 
-	Constr.prototype.resize = function() {
-	};
+    resize() {
+	}
 
-    Constr.prototype.deleteSelected = function () {
+    deleteSelected() {
         this.resources.deleteResource();
-    };
+    }
 
-	Constr.prototype.getSelection = function () {
-		var name = this.selection.value;
-		if (name == null || name == '')
+    getSelection() {
+		const name = this.selection.value;
+		if (name == null || name === '')
 			return null;
 		return {
-			name: name,
-			path: this.resources._collection + "/" + name,
+			name,
+			path: `${this.resources._collection}/${name}`,
 			writable: true
 		};
-	};
+	}
 
-    Constr.prototype.changeToCollection = function (collection) {
+    changeToCollection(collection) {
         this.resources.update(collection, true);
-    };
+    }
 
-	Constr.prototype.onActivateResource = function (doc, writable) {
+    onActivateResource(doc, writable) {
 		if (doc) {
 			this.selection.value = doc.name;
 		} else {
 			this.selection.value = "";
 		}
-		if (this.mode != "open" && writable) {
+		if (this.mode !== "open" && writable) {
 			this.btnRenameResource.style.display = "";
 			this.btnDeleteResource.style.display = "";
             this.btnProperties.style.display = "";
@@ -1471,14 +1454,14 @@ eXide.browse.Browser = (function () {
 			this.btnDeleteResource.style.display = "none";
             this.btnProperties.style.display = "none";
 		}
-	};
+	}
 
-	Constr.prototype.onActivateCollection = function (key, writable) {
+    onActivateCollection(key, writable) {
         console.log("Activate collection: %s %s", key, this.mode);
         switch (this.mode) {
             case "open":
             case "save":
-                this.container.querySelectorAll(".eXide-browse-toolbar button").forEach(function(btn) {
+                this.container.querySelectorAll(".eXide-browse-toolbar button").forEach((btn) => {
                     btn.style.display = "none";
                 });
                 this.btnCreateCollection.style.display = "";
@@ -1500,7 +1483,10 @@ eXide.browse.Browser = (function () {
                 }
         }
 		this.upload.update(key, writable);
-	};
+	}
+}
 
-	return Constr;
-}());
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.browse").ResourceBrowser = ResourceBrowser;
+namespace("eXide.browse").Upload = Upload;
+namespace("eXide.browse").Browser = Browser;

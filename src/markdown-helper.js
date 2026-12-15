@@ -16,29 +16,21 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-eXide.namespace("eXide.edit.MarkdownModeHelper");
+
+import { namespace } from "./namespace.js";
+import { Document } from "./document.js";
+import { ModeHelper } from "./mode-helper.js";
 
 /**
  * Markdown specific helper methods.
  */
-eXide.edit.MarkdownModeHelper = (function () {
-
-    Constr = function(editor) {
-        this.parent = editor;
-        this.editor = this.parent.editor;
-        this.addCommand("locate", this.locate);
-        this.addCommand("format", this.format);
-        this.addCommand("gotoSymbol", this.gotoSymbol);
-    };
-
-    eXide.util.oop.inherit(Constr, eXide.edit.ModeHelper);
-
-    Constr.prototype.createOutline = function(doc, onComplete) {
-        var state = this.editor.state;
-        var tree = CM6.ensureSyntaxTree(state, state.doc.length, 5000) || CM6.syntaxTree(state);
+export class MarkdownModeHelper extends ModeHelper {
+    createOutline(doc, onComplete) {
+        const state = this.editor.state;
+        const tree = CM6.ensureSyntaxTree(state, state.doc.length, 5000) || CM6.syntaxTree(state);
         tree.iterate({
-            enter: function(node) {
-                var level = 0;
+            enter(node) {
+                let level = 0;
                 if (node.name === "ATXHeading1") level = 1;
                 else if (node.name === "ATXHeading2") level = 2;
                 else if (node.name === "ATXHeading3") level = 3;
@@ -46,15 +38,15 @@ eXide.edit.MarkdownModeHelper = (function () {
                 else if (node.name === "ATXHeading5") level = 5;
                 else if (node.name === "ATXHeading6") level = 6;
                 if (level > 0) {
-                    var text = state.sliceDoc(node.from, node.to);
+                    let text = state.sliceDoc(node.from, node.to);
                     text = text.replace(/^#+\s*/, "");
-                    var line = state.doc.lineAt(node.from);
+                    const line = state.doc.lineAt(node.from);
                     doc.functions.push({
-                        type: eXide.edit.Document.TYPE_FUNCTION,
+                        type: Document.TYPE_FUNCTION,
                         name: text,
                         indent: level - 1,
                         source: doc.getPath(),
-                        signature: "h" + level + ": " + text,
+                        signature: `h${level}: ${text}`,
                         sort: String(line.number).padStart(6, "0"),
                         row: line.number - 1,
                         from: node.from,
@@ -66,7 +58,8 @@ eXide.edit.MarkdownModeHelper = (function () {
         });
         this.collectErrors(doc);
         if (onComplete) onComplete(doc);
-    };
+    }
+}
 
-    return Constr;
-}());
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.edit").MarkdownModeHelper = MarkdownModeHelper;

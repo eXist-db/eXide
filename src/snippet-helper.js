@@ -16,25 +16,21 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-eXide.namespace("eXide.edit.SnippetModeHelper");
+
+import { namespace } from "./namespace.js";
+import { ModeHelper } from "./mode-helper.js";
+import { Snippets } from "./snippets.js";
 
 /**
  * XML specific helper methods.
  */
-eXide.edit.SnippetModeHelper = (function () {
-    
-    Constr = function(editor) {
-		this.parent = editor;
-		this.editor = this.parent.editor;
-	};
-	
-	eXide.util.oop.inherit(Constr, eXide.edit.ModeHelper);
+export class SnippetModeHelper extends ModeHelper {
+    documentSaved(doc) {
+        const code = doc.getText();
+        const mode = doc.getName().replace(/\.snippets/, "");
+        Snippets.reload(mode, code);
+    }
+}
 
-    Constr.prototype.documentSaved = function(doc) {
-        var code = doc.getText();
-        var mode = doc.getName().replace(/\.snippets/, "");
-        eXide.util.Snippets.reload(mode, code);
-    };
-    
-	return Constr;
-}());
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.edit").SnippetModeHelper = SnippetModeHelper;

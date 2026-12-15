@@ -16,89 +16,79 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-eXide.namespace("eXide.edit.LessModeHelper");
+
+import { namespace } from "./namespace.js";
+import { Document } from "./document.js";
+import { ModeHelper } from "./mode-helper.js";
+import { util } from "./util.js";
 
 /**
  * Less specific helper methods.
  */
-eXide.edit.LessModeHelper = (function () {
-
-    function saveCSS (path, css) {
-        fetch("store/" + path, {
+async function saveCSS (path, css) {
+    try {
+        const response = await fetch(`store/${path}`, {
             method: "PUT",
             headers: { "Content-Type": "text/css" },
             body: css
-        })
-        .then(function(response) { return response.json(); })
-        .then(function(data) {
-            if (data.status == "error") {
-                return eXide.util.error(data.message);
-            }
-            eXide.util.message(path + " stored.");
-        })
-        .catch(function(err) {
-            eXide.util.error(String(err));
         });
+        const data = await response.json();
+        if (data.status === "error") {
+            return util.error(data.message);
+        }
+        util.message(`${path} stored.`);
+    } catch (err) {
+        util.error(String(err));
     }
+}
 
-    var Constr = function(editor) {
-        this.parent = editor;
-        this.editor = this.parent.editor;
-        this.addCommand("locate", this.locate);
-        this.addCommand("format", this.format);
-        this.addCommand("gotoSymbol", this.gotoSymbol);
-    };
-
-    eXide.util.oop.inherit(Constr, eXide.edit.ModeHelper);
-
-    Constr.prototype.documentSaved = function(doc) {
-        var path = doc.getExternalLink();
-        var code = doc.getText();
+export class LessModeHelper extends ModeHelper {
+    documentSaved(doc) {
+        const path = doc.getExternalLink();
+        const code = doc.getText();
 
         if (/\/_.+\.less$/.test(path)) {
-          return eXide.util.error("CSS not compiled for include : " + path);
+          return util.error(`CSS not compiled for include : ${path}`);
         }
 
-        var options = {
+        const options = {
             filename: path
         };
 
-        var header = "/**\n" +
-                      " * THIS IS A GENERATED FILE\n" +
-                      " * to make changes edit\n" +
-                      " * " + path + "\n" +
-                      " */\n\n";
+        const header = `/**\n` +
+                      ` * THIS IS A GENERATED FILE\n` +
+                      ` * to make changes edit\n` +
+                      ` * ${path}\n` +
+                      ` */\n\n`;
 
-        var handler = function (err, output) {
+        const handler = function (err, output) {
             if (err) {
-                return eXide.util.error("Error: " + err.message);
+                return util.error(`Error: ${err.message}`);
             }
-            eXide.util.message("Compiled less file: " + path);
-            var cssPath = doc.getPath().replace(/\.less$/, ".css");
+            util.message(`Compiled less file: ${path}`);
+            const cssPath = doc.getPath().replace(/\.less$/, ".css");
             saveCSS(cssPath, header + output.css);
         };
         less.render(code, options, handler);
-    };
+    }
 
-    Constr.prototype.saveCSS = saveCSS;
-
-    Constr.prototype.createOutline = function(doc, onComplete) {
-        var state = this.editor.state;
-        var tree = CM6.ensureSyntaxTree(state, state.doc.length, 5000) || CM6.syntaxTree(state);
+    createOutline(doc, onComplete) {
+        const state = this.editor.state;
+        const tree = CM6.ensureSyntaxTree(state, state.doc.length, 5000) || CM6.syntaxTree(state);
         tree.iterate({
-            enter: function(node) {
+            enter(node) {
                 if (node.name === "RuleSet") {
-                    var blockStart = node.to;
-                    var child = node.node.firstChild;
+                    let blockStart = node.to;
+                    let child = node.node.firstChild;
                     while (child) {
                         if (child.name === "Block") { blockStart = child.from; break; }
                         child = child.nextSibling;
                     }
-                    var selector = state.sliceDoc(node.from, blockStart).trim();
+                    const selector = state.sliceDoc(node.from, blockStart).trim();
                     if (selector) {
-                        var line = state.doc.lineAt(node.from);
+                        const line = state.doc.lineAt(node.from);
                         doc.functions.push({
-                            type: eXide.edit.Document.TYPE_FUNCTION,
+                            type: Document.TYPE_FUNCTION,
                             name: selector,
                             source: doc.getPath(),
                             signature: selector,
@@ -111,13 +101,13 @@ eXide.edit.LessModeHelper = (function () {
                     return false;
                 }
                 if (node.name === "MediaStatement" || node.name === "KeyframesStatement") {
-                    var text = state.sliceDoc(node.from, node.to);
-                    var braceIdx = text.indexOf("{");
+                    let text = state.sliceDoc(node.from, node.to);
+                    const braceIdx = text.indexOf("{");
                     if (braceIdx >= 0) text = text.substring(0, braceIdx).trim();
-                    if (text.length > 60) text = text.substring(0, 60) + "…";
-                    var line = state.doc.lineAt(node.from);
+                    if (text.length > 60) text = `${text.substring(0, 60)}…`;
+                    const line = state.doc.lineAt(node.from);
                     doc.functions.push({
-                        type: eXide.edit.Document.TYPE_FUNCTION,
+                        type: Document.TYPE_FUNCTION,
                         name: text,
                         source: doc.getPath(),
                         signature: text,
@@ -132,6 +122,9 @@ eXide.edit.LessModeHelper = (function () {
         this.collectErrors(doc);
         if (onComplete) onComplete(doc);
     }
+}
 
-    return Constr;
-}());
+LessModeHelper.prototype.saveCSS = saveCSS;
+
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.edit").LessModeHelper = LessModeHelper;

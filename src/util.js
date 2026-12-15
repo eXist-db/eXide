@@ -16,37 +16,16 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-window.eXide = window.eXide || {};
 
-/**
- * Namespace function. Required by all other classes.
- */
-eXide.namespace = function (ns_string) {
-	var parts = ns_string.split('.'),
-		parent = eXide,
-		i;
-	if (parts[0] == "eXide") {
-		parts = parts.slice(1);
-	}
-	
-	for (i = 0; i < parts.length; i++) {
-		// create a property if it doesn't exist
-		if (typeof parent[parts[i]] == "undefined") {
-			parent[parts[i]] = {};
-		}
-		parent = parent[parts[i]];
-	}
-	return parent;
-}
-
-eXide.namespace("eXide.util");
+import { eXide, namespace } from "./namespace.js";
+import { DialogManager } from "./dialog-utils.js";
 
 /**
  * Static utility methods.
  */
-eXide.util = (function () {
+export const util = (function () {
 
-	var toastContainer = null;
+	let toastContainer = null;
 
 	function getToastContainer() {
 		if (!toastContainer) {
@@ -58,32 +37,32 @@ eXide.util = (function () {
 	}
 
 	function showToast(message, type, title) {
-		var container = getToastContainer();
-		var el = document.createElement("div");
-		el.className = "eXide-toast eXide-toast-" + (type || "info");
+		const container = getToastContainer();
+		const el = document.createElement("div");
+		el.className = `eXide-toast eXide-toast-${type || "info"}`;
 		if (title) {
-			var titleEl = document.createElement("strong");
+			const titleEl = document.createElement("strong");
 			titleEl.textContent = title;
 			el.appendChild(titleEl);
 			el.appendChild(document.createElement("br"));
 		}
 		el.appendChild(document.createTextNode(message));
-		var closer = document.createElement("span");
+		const closer = document.createElement("span");
 		closer.className = "eXide-toast-close";
 		closer.textContent = "\u00d7";
-		closer.addEventListener("click", function() { removeToast(el); });
+		closer.addEventListener("click", () => { removeToast(el); });
 		el.appendChild(closer);
 		container.insertBefore(el, container.firstChild);
 		// trigger reflow then animate in
 		el.offsetHeight;
 		el.classList.add("eXide-toast-show");
-		setTimeout(function() { removeToast(el); }, 5000);
+		setTimeout(() => { removeToast(el); }, 5000);
 	}
 
 	function removeToast(el) {
 		if (!el.parentNode) return;
 		el.classList.remove("eXide-toast-show");
-		el.addEventListener("transitionend", function() {
+		el.addEventListener("transitionend", () => {
 			if (el.parentNode) el.parentNode.removeChild(el);
 		});
 	}
@@ -93,19 +72,19 @@ eXide.util = (function () {
 		/**
 		 * Check if browser supports HTML5 local storage
 		 */
-		supportsHtml5Storage: function () {
+		supportsHtml5Storage () {
 			try {
 				return 'localStorage' in window && window['localStorage'] !== null;
-			} catch (e) {
+			} catch {
 				return false;
 			}
 		},
 
-		supportsFullScreen: function() {
+		supportsFullScreen() {
 			return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 		},
 
-		requestFullScreen: function(el) {
+		requestFullScreen(el) {
 			if (document.fullscreenElement || document.webkitFullscreenElement) {
 				(document.exitFullscreen || document.webkitExitFullscreen).call(document);
 			} else {
@@ -116,15 +95,15 @@ eXide.util = (function () {
 		/**
 		 * Normalize a collection path. Remove xmldb: part, resolve ..
 		 */
-		normalizePath: function (path) {
+		normalizePath (path) {
             if (!path)
                 return path;
             path = path.replace(/^xmldb:exist:\/\//, "");
-            var newComponents = [],
+            const newComponents = [],
                 components = path.split("/"),
                 length = components.length;
-            for (var i = 0 ; i < length; i++) {
-                if (components[i] == ".." ) {
+            for (let i = 0 ; i < length; i++) {
+                if (components[i] === ".." ) {
                     //i--;
                     newComponents.pop();
                 } else {
@@ -138,17 +117,17 @@ eXide.util = (function () {
 		 * Parse a function signature and transform it into function call.
 		 * Removes type declarations.
 		 */
-		parseSignature: function (signature) {
-			var p = signature.indexOf("(");
+		parseSignature (signature) {
+			const p = signature.indexOf("(");
 			if (p > -1) {
-				var parsed = signature.substring(0, p + 1);
+				let parsed = signature.substring(0, p + 1);
 				signature = signature.substring(p);
-				var vars = signature.match(/\$[^\s,\)]+/g);
+				const vars = signature.match(/\$[^\s,)]+/g);
 				if (vars) {
-					for (var i = 0; i < vars.length; i++) {
+					for (let i = 0; i < vars.length; i++) {
 						if (i > 0)
 							parsed += ", ";
-						parsed += "${" + (i + 1) + ":$" + vars[i].substring(1) + "}";
+						parsed += `\${${i + 1}:$${vars[i].substring(1)}}`;
 					}
 				}
 				parsed += ")";
@@ -157,22 +136,20 @@ eXide.util = (function () {
 			return signature;
 		},
 
-		message: function(message) {
+		message(message) {
 			showToast(message, "info");
 		},
 
-		success: function(message) {
+		success(message) {
 			showToast(message, "success");
 		},
 
-		error: function(message, title) {
+		error(message, title) {
 			showToast(message, "error", title);
 		}
 	};
 
 }());
-
-eXide.namespace("eXide.util.Dialog");
 
 /**
  * Singleton object: message, confirm and error dialogs.
@@ -181,35 +158,35 @@ eXide.namespace("eXide.util.Dialog");
  * @param path
  * @param mimeType
  */
-eXide.util.Dialog = (function () {
+export const Dialog = (function () {
 
-	var msgDlg = null;
-	var inputDlg = null;
-	var callback = null;
+	let msgDlg = null;
+	let inputDlg = null;
+	let callback = null;
 
 	function ensureMessageDialog() {
 		if (msgDlg) return;
-		var el = document.createElement("div");
+		const el = document.createElement("div");
 		el.id = "eXide-dialog-message";
 		el.innerHTML = '<span id="eXide-dialog-message-icon" class="fa fa-4x fa-info-circle"></span>' +
 			'<div id="eXide-dialog-message-body"></div>';
 		document.body.appendChild(el);
-		msgDlg = eXide.util.DialogManager.create(el, {
+		msgDlg = DialogManager.create(el, {
 			modal: true,
 			width: 420,
 			appendTo: "#layout-container",
-			buttons: { "OK": function() { this.close(); } }
+			buttons: { "OK"() { this.close(); } }
 		});
 	}
 
 	function ensureInputDialog() {
 		if (inputDlg) return;
-		var el = document.createElement("div");
+		const el = document.createElement("div");
 		el.id = "eXide-dialog-input";
 		el.innerHTML = '<span class="fa fa-4x fa-info-circle"></span>' +
 			'<div id="eXide-dialog-input-body"></div>';
 		document.body.appendChild(el);
-		inputDlg = eXide.util.DialogManager.create(el, {
+		inputDlg = DialogManager.create(el, {
 			modal: true,
 			width: 420
 		});
@@ -217,22 +194,22 @@ eXide.util.Dialog = (function () {
 
 	return {
 
-		message: function (title, msg) {
+		message (title, msg) {
 			ensureMessageDialog();
 			msgDlg.setTitle(title);
 			document.getElementById("eXide-dialog-message-body").innerHTML = msg || "";
-			var icon = document.getElementById("eXide-dialog-message-icon");
+			const icon = document.getElementById("eXide-dialog-message-icon");
 			if (icon) {
 				icon.className = "fa fa-4x fa-info-circle";
 			}
 			msgDlg.open();
 		},
 
-		warning: function (title, msg) {
+		warning (title, msg) {
 			ensureMessageDialog();
 			msgDlg.setTitle(title);
 			document.getElementById("eXide-dialog-message-body").innerHTML = msg || "";
-			var icon = document.getElementById("eXide-dialog-message-icon");
+			const icon = document.getElementById("eXide-dialog-message-icon");
 			if (icon) {
 				icon.className = "fa fa-4x fa-exclamation-triangle";
 			}
@@ -247,16 +224,16 @@ eXide.util.Dialog = (function () {
 		 * @param options.destructive style the action as destructive; Cancel then
 		 *   keeps the focus, so Enter does not delete by accident.
 		 */
-		input: function (title, msg, okCallback, options) {
+		input (title, msg, okCallback, options) {
 			options = options || {};
 			ensureInputDialog();
 			callback = okCallback;
-			var buttons = {
-				"Cancel": function() { this.close(); }
+			const buttons = {
+				"Cancel"() { this.close(); }
 			};
 			buttons[options.action || "OK"] = {
 				destructive: !!options.destructive,
-				click: function() {
+				click() {
 					this.close();
 					if (callback != null) {
 						callback.call(null);
@@ -267,7 +244,7 @@ eXide.util.Dialog = (function () {
 			inputDlg.setTitle(title);
 			document.getElementById("eXide-dialog-input-body").innerHTML = msg || "";
 			inputDlg.open();
-			var firstInput = document.querySelector("#eXide-dialog-input-body input");
+			const firstInput = document.querySelector("#eXide-dialog-input-body input");
 			if (firstInput) {
 				firstInput.focus();
 				firstInput.addEventListener("keyup", function handler(e) {
@@ -282,8 +259,6 @@ eXide.util.Dialog = (function () {
 	};
 }());
 
-eXide.namespace("eXide.util.mimeTypes");
-
 /**
  * Singleton object: maintains a mapping of mime-types
  * to languages for sytnax highlighting.
@@ -292,9 +267,9 @@ eXide.namespace("eXide.util.mimeTypes");
  * @param path
  * @param mimeType
  */
-eXide.util.mimeTypes = (function () {
+export const mimeTypes = (function () {
 	
-    var TYPES = {
+    const TYPES = {
         'xml': [/^text\/xml$/, /^application\/.*\+xml$/, /^application\/xml$/],
         'xquery': [/^application\/xquery$/],
         'css': [/^text\/css$/],
@@ -309,17 +284,17 @@ eXide.util.mimeTypes = (function () {
 
     return {
     
-    	getMime: function (mimeType) {
-	    	var p = mimeType.indexOf(";");
+    	getMime (mimeType) {
+	    	const p = mimeType.indexOf(";");
 	    	if (p > -1)
 	    		mimeType = mimeType.substring(0, p);
 	    	return mimeType;
 	    },
     
-		getLangFromMime: function (mimeType) {
-	        for (var lang in TYPES) {
-				var info = TYPES[lang];
-				for (var i = 0; i < info.length; i++) {
+		getLangFromMime (mimeType) {
+	        for (const lang in TYPES) {
+				const info = TYPES[lang];
+				for (let i = 0; i < info.length; i++) {
 					if (info[i].test(mimeType))
 	                    return lang;
 	            }
@@ -330,24 +305,7 @@ eXide.util.mimeTypes = (function () {
     }
 }());
 
-eXide.namespace("eXide.util.oop");
-
-/**
- * Static utility method for class inheritance.
- * 
- * @param name
- * @param path
- * @param mimeType
- */
-eXide.util.oop.inherit = (function() {
-	
-	var F = function() {};
-	return function(C, P) {
-		F.prototype = P.prototype;
-		C.prototype = new F();
-		C.super_ = P.prototype;
-		C.prototype.constructor = C;
-	}
-}());
-
-
+// Register on the global `eXide` object (see namespace.js)
+eXide.util = Object.assign(util, eXide.util);
+namespace("eXide.util").Dialog = Dialog;
+namespace("eXide.util").mimeTypes = mimeTypes;

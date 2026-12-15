@@ -16,33 +16,39 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-eXide.namespace("eXide.edit.XQueryQuickFix");
+
+import { eXide, namespace } from "./namespace.js";
+import { editorUtils } from "./editor-utils.js";
+import { staticAnalysis } from "./static-analysis.js";
+import { util } from "./util.js";
+import { Visitor } from "./visitor.js";
+import { FunctionParameters, XQueryUtils } from "./xquery-utils.js";
 
 /**
  * XQuery specific helper methods.
  */
-eXide.edit.XQueryQuickFix = (function () {
+export const XQueryQuickFix = (function () {
 
-    var quickFixes = [
+    const quickFixes = [
         {
             regex: /Call to undeclared function/,
-            getResolutions: function(helper, editor, doc, annotation, ast) {
-                var matches = /undeclared function:\s+([\w\d\-_]+:[\w\d\-_]+)$/.exec(annotation.text);
+            getResolutions(helper, editor, doc, annotation, ast) {
+                const matches = /undeclared function:\s+([\w\d\-_]+:[\w\d\-_]+)$/.exec(annotation.text);
                 if (matches.length === 2) {
-                    var prefix = matches[1].split(":")[0];
+                    const prefix = matches[1].split(":")[0];
                     return [
                         {
-                            action: "Create function \"" + matches[1] + "\"",
-                            resolve: function(helper, editor, doc, annotation) {
-                                var adder = new eXide.edit.PrologAdder(editor, doc);
-                                var params = new eXide.edit.FunctionParameters(ast.getParent).getParameters();
+                            action: `Create function "${matches[1]}"`,
+                            resolve(helper, editor, doc, annotation) {
+                                const adder = new PrologAdder(editor, doc);
+                                const params = new FunctionParameters(ast.getParent).getParameters();
                                 adder.addFunction(matches[1], params);
                             }
                         },
                         {
-                            action: "Import module \"" + prefix + "\"",
-                            resolve: function(helper, editor, doc, annotation) {
-                                var adder = new eXide.edit.PrologAdder(editor, doc);
+                            action: `Import module "${prefix}"`,
+                            resolve(helper, editor, doc, annotation) {
+                                const adder = new PrologAdder(editor, doc);
                                 adder.importModule(prefix);
                             }
                         }
@@ -53,35 +59,35 @@ eXide.edit.XQueryQuickFix = (function () {
         },
         {
             regex: /unused namespace prefix/,
-            getResolutions: function(helper, editor, doc, annotation, ast) {
-                var action = "Remove namespace declaration";
-                if (eXide.edit.XQueryUtils.findAncestor(ast, "ModuleImport")) {
+            getResolutions(helper, editor, doc, annotation, ast) {
+                let action = "Remove namespace declaration";
+                if (XQueryUtils.findAncestor(ast, "ModuleImport")) {
                     action = "Remove module import";
                 }
                 return [
                     {
                         resolve: unusedNamespaceFix,
-                        action: action
+                        action
                     }
                 ];
             }
         },
         {
             regex: /No namespace defined|XPST0081/,
-            getResolutions: function(helper, editor, doc, annotation, ast) {
-                var matches = /for prefix (\w+)/.exec(annotation.text) ||
+            getResolutions(helper, editor, doc, annotation, ast) {
+                const matches = /for prefix (\w+)/.exec(annotation.text) ||
                               /\[XPST0081\] "(\w+)"/.exec(annotation.text);
                 if (matches && matches.length === 2) {
                     if (ast && ast.getParent.name === "FunctionCall") {
                         return [{
-                            resolve: function(helper, editor, doc, annotation) {
-                                var prefix = matches[1];
+                            resolve(helper, editor, doc, annotation) {
+                                const prefix = matches[1];
                                 helper.parent.validator.setEnabled(false);
 
                                 function doImport(mod) {
-                                    var adder = new eXide.edit.PrologAdder(editor, doc);
+                                    const adder = new PrologAdder(editor, doc);
                                     if (mod) {
-                                        var at = mod.at;
+                                        let at = mod.at;
                                         if (at && at.indexOf("java:") === 0) at = null;
                                         adder.importModule(prefix, mod.uri, at);
                                     } else {
@@ -91,28 +97,28 @@ eXide.edit.XQueryQuickFix = (function () {
                                     helper.parent.validator.setEnabled(true);
                                 }
 
-                                var mod = staticAnalysis.getModuleByPrefix(prefix);
+                                const mod = staticAnalysis.getModuleByPrefix(prefix);
                                 if (mod) {
                                     doImport(mod);
                                 } else {
-                                    eXide.app.refreshModuleCache().then(function () {
+                                    eXide.app.refreshModuleCache().then(() => {
                                         doImport(staticAnalysis.getModuleByPrefix(prefix));
                                     });
                                 }
                             },
-                            action: "Import module \"" + matches[1] + "\""
+                            action: `Import module "${matches[1]}"`
                         }];
                     } else if (ast && (ast.name === "EQName" || ast.getParent.name === "ElementTest"
                         || ast.getParent.name === "OptionDecl")) {
                         return [{
-                            resolve: function(helper, editor, doc, annotation) {
+                            resolve(helper, editor, doc, annotation) {
                                 helper.parent.validator.setEnabled(false);
-                                var adder = new eXide.edit.PrologAdder(editor, doc);
+                                const adder = new PrologAdder(editor, doc);
                                 adder.declareNamespace(matches[1]);
                                 helper.parseXQuery(doc);
                                 helper.parent.validator.setEnabled(true);
                             },
-                            action: "Declare namespace \"" + matches[1] + "\""
+                            action: `Declare namespace "${matches[1]}"`
                         }];
                     }
                 }
@@ -120,36 +126,36 @@ eXide.edit.XQueryQuickFix = (function () {
         },
         {
             regex: /variable.*not set|undeclared variable/,
-            getResolutions: function(helper, editor, doc, annotation, ast) {
+            getResolutions(helper, editor, doc, annotation, ast) {
                 if (ast.getParent.name === "VarName") {
                     return [
                         {
-                            resolve: function(helper, editor, doc, annotation) {
-                                var adder = new eXide.edit.PrologAdder(editor, doc);
+                            resolve(helper, editor, doc, annotation) {
+                                const adder = new PrologAdder(editor, doc);
                                 adder.declareVariable(ast.value);
                             },
-                            action: "Declare global variable \"" + ast.value + "\""
+                            action: `Declare global variable "${ast.value}"`
                         },
                         {
-                            resolve: function(helper, editor, doc, annotation) {
-                                var template;
-                                var contextNode = eXide.edit.XQueryUtils.findAncestor(ast, ["IntermediateClause", "InitialClause", "ReturnClause"]);
+                            resolve(helper, editor, doc, annotation) {
+                                let template;
+                                let contextNode = XQueryUtils.findAncestor(ast, ["IntermediateClause", "InitialClause", "ReturnClause"]);
                                 if (contextNode) {
-                                    template = "let \\$" + ast.value + " := ${1:()}";
+                                    template = `let \\$${ast.value} := \${1:()}`;
                                 } else {
-                                    contextNode = eXide.edit.XQueryUtils.findAncestor(ast, "StatementsAndOptionalExpr");
-                                    contextNode = eXide.edit.XQueryUtils.findChild(contextNode, "Expr");
+                                    contextNode = XQueryUtils.findAncestor(ast, "StatementsAndOptionalExpr");
+                                    contextNode = XQueryUtils.findChild(contextNode, "Expr");
                                     if (!contextNode) {
-                                        eXide.util.error("Extract variable: unable to determine context. Giving up.")
+                                        util.error("Extract variable: unable to determine context. Giving up.")
                                         return;
                                     }
-                                    template = "let \\$" + ast.value + " := ${1:()}" + "\nreturn";
+                                    template = `let \\$${ast.value} := \${1:()}` + `\nreturn`;
                                 }
                                 helper.parent.validator.setEnabled(false);
                                 console.log("extract variable: context: %o", contextNode);
-                                var view = editor.editor;
+                                const view = editor.editor;
                                 editorUtils.gotoLine(view, contextNode.pos.sl + 1, contextNode.pos.sc);
-                                var pos = view.state.selection.main.head;
+                                const pos = view.state.selection.main.head;
                                 view.dispatch({ changes: { from: pos, insert: "\n" }, selection: { anchor: pos + 1 } });
                                 editorUtils.gotoLine(view, contextNode.pos.sl + 1, contextNode.pos.sc);
                                 editorUtils.insertSnippet(view, template);
@@ -166,21 +172,21 @@ eXide.edit.XQueryQuickFix = (function () {
 
 
     function unusedNamespaceFix(helper, editor, doc, annotation) {
-        var nsNode = eXide.edit.XQueryUtils.findNode(doc.ast, {line: annotation.row, col: annotation.column + 1});
-        var nsDecl = nsNode.getParent;
-        var separator = eXide.edit.XQueryUtils.findNext(nsDecl, "Separator");
+        const nsNode = XQueryUtils.findNode(doc.ast, {line: annotation.row, col: annotation.column + 1});
+        const nsDecl = nsNode.getParent;
+        const separator = XQueryUtils.findNext(nsDecl, "Separator");
 
-        var pos = {
+        const pos = {
             sl: annotation.pos.sl,
             sc: annotation.pos.sc,
             el: separator ? separator.pos.el : annotation.pos.el,
             ec: separator ? separator.pos.ec : annotation.pos.ec
         };
-        var view = editor.editor;
-        var lineNum = pos.el + 1;
-        var lastLine = (lineNum >= 1 && lineNum <= view.state.doc.lines) ? view.state.doc.line(lineNum).text : "";
-        var from, to;
-        if (pos.ec == lastLine.length) {
+        const view = editor.editor;
+        const lineNum = pos.el + 1;
+        const lastLine = (lineNum >= 1 && lineNum <= view.state.doc.lines) ? view.state.doc.line(lineNum).text : "";
+        let from, to;
+        if (pos.ec === lastLine.length) {
             from = editorUtils.rowColToOffset(view.state, pos.sl, pos.sc);
             to = editorUtils.rowColToOffset(view.state, pos.el + 1, 0);
         } else {
@@ -188,17 +194,17 @@ eXide.edit.XQueryQuickFix = (function () {
             to = editorUtils.rowColToOffset(view.state, pos.el, pos.ec);
         }
 
-        view.dispatch({ changes: { from: from, to: to } });
+        view.dispatch({ changes: { from, to } });
     }
 
     function getResolutions(helper, editor, doc, annotation) {
-        var resolutions = [];
-        for (var i = 0; i < quickFixes.length; i++) {
+        const resolutions = [];
+        for (let i = 0; i < quickFixes.length; i++) {
             if (quickFixes[i].regex.test(annotation.text)) {
-                var ast = eXide.edit.XQueryUtils.findNode(doc.ast, {line: annotation.row, col: annotation.column + 1});
-                var fixes = quickFixes[i].getResolutions(helper, editor, doc, annotation, ast);
+                const ast = XQueryUtils.findNode(doc.ast, {line: annotation.row, col: annotation.column + 1});
+                const fixes = quickFixes[i].getResolutions(helper, editor, doc, annotation, ast);
                 if (fixes != null) {
-                    for (var j = 0; j < fixes.length; j++) {
+                    for (let j = 0; j < fixes.length; j++) {
                         resolutions.push(fixes[j]);
                     }
                 }
@@ -208,61 +214,57 @@ eXide.edit.XQueryQuickFix = (function () {
     }
 
     return {
-        "getResolutions": getResolutions
+        getResolutions
     };
 }());
-
-eXide.namespace("eXide.edit.PrologAdder");
 
 /**
  * XQuery specific helper methods.
  */
-eXide.edit.PrologAdder = (function () {
+/**
+ * Navigate to end of a row, insert two newlines, then position cursor
+ * on the new blank line. Used by prepareFunction, importModule,
+ * declareNamespace, and declareVariable.
+ *
+ * @param {EditorView} view - CM6 editor view
+ * @param {number} row - 0-indexed row number
+ * @returns {number} the 1-indexed line number of the new insertion point
+ */
+function insertBlankLinesAfterRow(view, row) {
+    editorUtils.gotoLine(view, row + 1);
+    const lineNum = row + 1;
+    const line = (lineNum >= 1 && lineNum <= view.state.doc.lines) ? view.state.doc.line(lineNum).text : "";
+    const offset = editorUtils.rowColToOffset(view.state, row, line.length);
+    view.dispatch({ selection: { anchor: offset } });
+    const pos = view.state.selection.main.head;
+    view.dispatch({ changes: { from: pos, insert: "\n\n" }, selection: { anchor: pos + 2 } });
+    editorUtils.gotoLine(view, row + 3, 0);
+    return row + 3;
+}
 
-    /**
-     * Navigate to end of a row, insert two newlines, then position cursor
-     * on the new blank line. Used by prepareFunction, importModule,
-     * declareNamespace, and declareVariable.
-     *
-     * @param {EditorView} view - CM6 editor view
-     * @param {number} row - 0-indexed row number
-     * @returns {number} the 1-indexed line number of the new insertion point
-     */
-    function insertBlankLinesAfterRow(view, row) {
-        editorUtils.gotoLine(view, row + 1);
-        var lineNum = row + 1;
-        var line = (lineNum >= 1 && lineNum <= view.state.doc.lines) ? view.state.doc.line(lineNum).text : "";
-        var offset = editorUtils.rowColToOffset(view.state, row, line.length);
-        view.dispatch({ selection: { anchor: offset } });
-        var pos = view.state.selection.main.head;
-        view.dispatch({ changes: { from: pos, insert: "\n\n" }, selection: { anchor: pos + 2 } });
-        editorUtils.gotoLine(view, row + 3, 0);
-        return row + 3;
-    }
-
-    Constr = function(editor, doc) {
+export class PrologAdder extends Visitor {
+    constructor(editor, doc) {
+        super();
         this.editor = editor;
         this.doc = doc;
         this.prolog = null;
         this.program = null;
 
         this.visit(doc.ast);
-    };
+    }
 
-    eXide.util.oop.inherit(Constr, eXide.edit.Visitor);
-
-    Constr.prototype.Prolog = function(prolog) {
+    Prolog(prolog) {
         this.prolog = prolog;
-    };
+    }
 
-    Constr.prototype.VersionDecl = function(decl) {
+    VersionDecl(decl) {
         this.decl = decl;
-    };
+    }
 
-    Constr.prototype.getInsertionPoint = function(func) {
-        var row = 0;
+    getInsertionPoint(func) {
+        let row = 0;
         if (func) {
-            func = eXide.edit.XQueryUtils.findAncestor(func, "FunctionDecl");
+            func = XQueryUtils.findAncestor(func, "FunctionDecl");
             if (func) {
                 row = func.pos.el;
             }
@@ -274,53 +276,53 @@ eXide.edit.PrologAdder = (function () {
             }
         }
         return row;
-    };
+    }
 
-    Constr.prototype.addFunction = function(name, params) {
+    addFunction(name, params) {
         this.prepareFunction();
-        var template = "declare function " + name + "(";
+        let template = `declare function ${name}(`;
         if (params) {
-            for (var i = 0; i < params.length; i++) {
+            for (let i = 0; i < params.length; i++) {
                 if (i > 0) {
                     template += ", ";
                 }
-                template += "$${" + (i + 1) + ":" + params[i] + "}";
+                template += `$\${${i + 1}:${params[i]}}`;
             }
         }
-        template += ") {\n\t${" + (arguments.length + 1) + ":()}\n};";
+        template += `) {\n\t\${${arguments.length + 1}:()}\n};`;
         editorUtils.insertSnippet(this.editor.editor, template);
-    };
+    }
 
-    Constr.prototype.createFunction = function(params, code, insertRow) {
-        var row = this.prepareFunction(insertRow);
-        var view = this.editor.editor;
+    createFunction(params, code, insertRow) {
+        const row = this.prepareFunction(insertRow);
+        const view = this.editor.editor;
 
-        var fn = "declare function (";
-        for (var i = 0; i < params.length; i++) {
+        let fn = "declare function (";
+        for (let i = 0; i < params.length; i++) {
             if (i > 0) {
                 fn += ", ";
             }
-            fn += "$" + params[i];
+            fn += `$${params[i]}`;
         }
-        fn += ") {\n\t" + code + "\n};";
+        fn += `) {\n\t${code}\n};`;
 
-        var pos = view.state.selection.main.head;
+        const pos = view.state.selection.main.head;
         view.dispatch({ changes: { from: pos, insert: fn }, selection: { anchor: pos + fn.length } });
         editorUtils.gotoLine(view, row, 17);
-    };
+    }
 
-    Constr.prototype.prepareFunction = function(insertRow) {
-        var row = insertRow || this.getInsertionPoint();
+    prepareFunction(insertRow) {
+        const row = insertRow || this.getInsertionPoint();
         return insertBlankLinesAfterRow(this.editor.editor, row);
-    };
+    }
 
-    Constr.prototype.importModule = function(name, namespace, location) {
-        var prefix = name.indexOf(":") > -1 ? name.substring(0, name.indexOf(":")) : name;
-        var row = 0;
+    importModule(name, namespace, location) {
+        const prefix = name.indexOf(":") > -1 ? name.substring(0, name.indexOf(":")) : name;
+        let row = 0;
         if (this.decl) {
             row = this.decl.pos.el;
         }
-        for (var i = 0; i < this.prolog.children.length; i++) {
+        for (let i = 0; i < this.prolog.children.length; i++) {
             if (this.prolog.children[i].name === "Import") {
                 row = this.prolog.children[i].pos.sl - 1;
                 break;
@@ -330,27 +332,27 @@ eXide.edit.PrologAdder = (function () {
 
         insertBlankLinesAfterRow(this.editor.editor, row);
 
-        var template;
+        let template;
         if (namespace) {
-            template = "import module namespace " + prefix + "=\"" + namespace + "\"";
+            template = `import module namespace ${prefix}="${namespace}"`;
             if (location) {
-                template += " at \"" + location + "\";";
+                template += ` at "${location}";`;
             } else {
                 template += ";"
             }
         } else {
-            template = "import module namespace " + prefix + "=\"${1}\";";
+            template = `import module namespace ${prefix}="\${1}";`;
         }
         editorUtils.insertSnippet(this.editor.editor, template);
         editorUtils.gotoLine(this.editor.editor, row + 3, 26 + prefix.length);
-    };
+    }
 
-    Constr.prototype.declareNamespace = function(prefix) {
-        var row = 0;
+    declareNamespace(prefix) {
+        let row = 0;
         if (this.decl) {
             row = this.decl.pos.el;
         }
-        for (var i = 0; i < this.prolog.children.length; i++) {
+        for (let i = 0; i < this.prolog.children.length; i++) {
             if (this.prolog.children[i].name === "NamespaceDecl") {
                 row = this.prolog.children[i].pos.sl - 1;
                 break;
@@ -360,14 +362,14 @@ eXide.edit.PrologAdder = (function () {
 
         insertBlankLinesAfterRow(this.editor.editor, row);
 
-        var template = "declare namespace " + prefix + "=\"${1}\";";
+        const template = `declare namespace ${prefix}="\${1}";`;
         editorUtils.insertSnippet(this.editor.editor, template);
-    };
+    }
 
-    Constr.prototype.declareVariable = function(name) {
+    declareVariable(name) {
         console.log("prolog: %o", this.prolog);
-        var row = -1;
-        for (var i = 0; i < this.prolog.children.length; i++) {
+        let row = -1;
+        for (let i = 0; i < this.prolog.children.length; i++) {
             if (this.prolog.children[i].name === "AnnotatedDecl") {
                 row = this.prolog.children[i].pos.sl - 1;
                 break;
@@ -387,9 +389,11 @@ eXide.edit.PrologAdder = (function () {
 
         insertBlankLinesAfterRow(this.editor.editor, row);
 
-        var template = "declare variable \\$" + name + " := ${1:expression};";
+        const template = `declare variable \\$${name} := \${1:expression};`;
         editorUtils.insertSnippet(this.editor.editor, template);
-    };
+    }
+}
 
-    return Constr;
-}());
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.edit").XQueryQuickFix = XQueryQuickFix;
+namespace("eXide.edit").PrologAdder = PrologAdder;

@@ -1,32 +1,33 @@
-eXide.namespace("eXide.find.IncrementalSearch");
+import { namespace } from "./namespace.js";
+import { DialogManager } from "./dialog-utils.js";
+import { editorUtils } from "./editor-utils.js";
 
-eXide.find.IncrementalSearch = (function () {
+const searchOptions = {
+    backwards: false,
+    wrap: true,
+    caseSensitive: false,
+    wholeWord: false,
+    regExp: false
+};
 
-    var searchOptions = {
-        backwards: false,
-        wrap: true,
-        caseSensitive: false,
-        wholeWord: false,
-        regExp: false
-    };
+function setSearch(view, needle, options) {
+    if (!needle) return;
+    const query = new CM6.SearchQuery({
+        search: needle,
+        caseSensitive: options && options.caseSensitive,
+        regexp: options && options.regExp,
+        wholeWord: options && options.wholeWord
+    });
+    view.dispatch({ effects: CM6.setSearchQuery.of(query) });
+    CM6.findNext(view);
+}
 
-    function setSearch(view, needle, options) {
-        if (!needle) return;
-        var query = new CM6.SearchQuery({
-            search: needle,
-            caseSensitive: options && options.caseSensitive,
-            regexp: options && options.regExp,
-            wholeWord: options && options.wholeWord
-        });
-        view.dispatch({ effects: CM6.setSearchQuery.of(query) });
-        CM6.findNext(view);
-    }
-
-    Constr = function (input, editor) {
-        var $this = this;
+export class IncrementalSearch {
+    constructor(input, editor) {
+        const $this = this;
         $this.inputEl = typeof input === "string" ? document.querySelector(input) : input;
         $this.inputEl.style.display = "none";
-        $this.inputEl.addEventListener("keyup", function (ev) {
+        $this.inputEl.addEventListener("keyup", (ev) => {
             switch (ev.which) {
                 case 27:
                 case 13:
@@ -48,42 +49,39 @@ eXide.find.IncrementalSearch = (function () {
                         CM6.findNext($this.editor);
                         break;
                     }
+                    // falls through: a plain "g" is search input
                 default:
                     $this.onChange();
                     break;
             }
         });
         $this.editor = editor;
-    };
+    }
 
-    Constr.prototype.start = function () {
-        var lead = editorUtils.offsetToRowCol(this.editor.state, this.editor.state.selection.main.head);
+    start() {
+        const lead = editorUtils.offsetToRowCol(this.editor.state, this.editor.state.selection.main.head);
         this.currentLine = lead.row;
         this.inputEl.value = "";
         this.inputEl.style.display = "";
         this.inputEl.focus();
-    };
+    }
 
-    Constr.prototype.onChange = function () {
+    onChange() {
         editorUtils.gotoLine(this.editor, this.currentLine + 1);
-        var search = this.inputEl.value;
+        const search = this.inputEl.value;
         setSearch(this.editor, search, searchOptions);
         this.inputEl.focus();
-    };
+    }
+}
 
-    return Constr;
-}());
-
-eXide.namespace("eXide.find.Files");
-
-eXide.find.Files = (function() {
-    var dlg = null;
-    var dialogEl = null;
+export const Files = (function() {
+    let dlg = null;
+    let dialogEl = null;
 
     function ensureDialog() {
         if (dlg) return;
         dialogEl = document.getElementById("find-dialog");
-        dlg = eXide.util.DialogManager.create(dialogEl, {
+        dlg = DialogManager.create(dialogEl, {
             title: "Find in Files",
             modal: false,
             height: 400,
@@ -92,9 +90,9 @@ eXide.find.Files = (function() {
     }
 
     return {
-        open: function(doc, project, callback) {
+        open(doc, project, callback) {
             ensureDialog();
-            var projectInput = dialogEl.querySelector("input.project");
+            const projectInput = dialogEl.querySelector("input.project");
             if (project) {
                 projectInput.disabled = false;
                 projectInput.value = project.root;
@@ -104,10 +102,10 @@ eXide.find.Files = (function() {
             }
             dialogEl.querySelector("input[name='collection']").value = doc.getBasePath();
             dlg.setButtons({
-                "Close": function() { dlg.close(); },
-                "Search": function() {
-                    var form = dialogEl.querySelector("form");
-                    var params = new URLSearchParams(new FormData(form)).toString();
+                "Close"() { dlg.close(); },
+                "Search"() {
+                    const form = dialogEl.querySelector("form");
+                    const params = new URLSearchParams(new FormData(form)).toString();
                     callback(params);
                     dlg.close();
                 }
@@ -116,3 +114,7 @@ eXide.find.Files = (function() {
         }
     };
 }());
+
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.find").IncrementalSearch = IncrementalSearch;
+namespace("eXide.find").Files = Files;

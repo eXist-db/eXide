@@ -1,59 +1,58 @@
-eXide.namespace("eXide.edit.CodeValidator");
-
 /**
  * Code validation component. Validates documents on change and displays diagnostics.
  */
-eXide.edit.CodeValidator = (function () {
 
-    var VALIDATE_TIMEOUT = 700;
+import { namespace } from "./namespace.js";
+import { Sender } from "./events.js";
 
-    function canValidate(doc) {
-        var mode = doc.getModeHelper();
-        if (!(mode && mode.validate)) {
-            return false;
-        }
-        return true;
+const VALIDATE_TIMEOUT = 700;
+
+function canValidate(doc) {
+    const mode = doc.getModeHelper();
+    if (!(mode && mode.validate)) {
+        return false;
     }
+    return true;
+}
 
-    function createDeferred() {
-        var resolve;
-        var promise = new Promise(function(r) { resolve = r; });
-        promise.resolve = resolve;
-        return promise;
-    }
+function createDeferred() {
+    let resolve;
+    const promise = new Promise((r) => { resolve = r; });
+    promise.resolve = resolve;
+    return promise;
+}
 
-    Constr = function(editor) {
+export class CodeValidator extends Sender {
+    constructor(editor) {
+        super();
         this.editor = editor;
         this.inProgress = false;
         this.enabled = true;
         this.validateTimeout = null;
         this.deferred = null;
-    };
+    }
 
-    // Extend eXide.events.Sender for event support
-    eXide.util.oop.inherit(Constr, eXide.events.Sender);
-
-    Constr.prototype.triggerDelayed = function(doc) {
+    triggerDelayed(doc) {
         if (!(this.enabled && canValidate(doc))) {
             return;
         }
         if (!doc.needsValidation()) {
             return;
         }
-        var self = this;
-        var time = new Date().getTime();
+        const self = this;
+        const time = new Date().getTime();
         if (this.validateTimeout && time - doc.lastChangeEvent < VALIDATE_TIMEOUT) {
             // cancel previous timeout
             clearTimeout(this.validateTimeout);
         }
 
         this.deferred = createDeferred();
-        this.validateTimeout = setTimeout(function() {
+        this.validateTimeout = setTimeout(() => {
             self.triggerNow.apply(self, [doc]);
         }, VALIDATE_TIMEOUT);
-    };
+    }
 
-    Constr.prototype.triggerNow = function(doc) {
+    triggerNow(doc) {
         if (!(this.enabled && canValidate(doc))) {
             return null;
         }
@@ -64,17 +63,17 @@ eXide.edit.CodeValidator = (function () {
             return this.deferred;
         }
 
-        var self = this;
+        const self = this;
         if (!this.deferred) {
             this.deferred = createDeferred();
         }
 
         this.inProgress = true;
-        var startedAt = new Date().getTime();
-        doc.getModeHelper().validate(doc, doc.getText(), function (success) {
+        const startedAt = new Date().getTime();
+        doc.getModeHelper().validate(doc, doc.getText(), (success) => {
             // Check if document changed while compile was in flight,
             // BEFORE updating lastValidation (which would mask the change)
-            var changedDuringValidation = doc.lastChangeEvent > startedAt;
+            const changedDuringValidation = doc.lastChangeEvent > startedAt;
 
             doc.lastValidation = new Date().getTime();
             self.inProgress = false;
@@ -95,11 +94,12 @@ eXide.edit.CodeValidator = (function () {
             }
         });
         return this.deferred;
-    };
+    }
 
-    Constr.prototype.setEnabled = function(enabled) {
+    setEnabled(enabled) {
         this.enabled = enabled;
-    };
+    }
+}
 
-    return Constr;
-}());
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.edit").CodeValidator = CodeValidator;

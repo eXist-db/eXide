@@ -16,20 +16,22 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-eXide.namespace("eXide.edit.XQueryUtils");
+
+import { namespace } from "./namespace.js";
+import { Visitor } from "./visitor.js";
 
 /**
  * XQuery specific helper methods.
  */
-eXide.edit.XQueryUtils = (function () {
+export const XQueryUtils = (function () {
     
     return {
-        findNode: function(ast, pos) {
-            var p = ast.pos;
-            if(eXide.edit.XQueryUtils.inRange(p, pos, false) === true) {
-                for(var i in ast.children) {
-                    var child = ast.children[i];
-                    var n = eXide.edit.XQueryUtils.findNode(child, pos);
+        findNode(ast, pos) {
+            const p = ast.pos;
+            if(XQueryUtils.inRange(p, pos, false) === true) {
+                for(const i in ast.children) {
+                    const child = ast.children[i];
+                    const n = XQueryUtils.findNode(child, pos);
                     if(n !== null)
                     return n;
                 }
@@ -39,12 +41,12 @@ eXide.edit.XQueryUtils = (function () {
             }
         },
     
-        findNodeForRange: function(ast, start, end) {
-            var p = ast.pos;
-            if(eXide.edit.XQueryUtils.inRange(p, start) === true && eXide.edit.XQueryUtils.inRange(p, end) === true) {
-                for(var i in ast.children) {
-                    var child = ast.children[i];
-                    var n = eXide.edit.XQueryUtils.findNode(child, start, end);
+        findNodeForRange(ast, start, end) {
+            const p = ast.pos;
+            if(XQueryUtils.inRange(p, start) === true && XQueryUtils.inRange(p, end) === true) {
+                for(const i in ast.children) {
+                    const child = ast.children[i];
+                    const n = XQueryUtils.findNode(child, start, end);
                     if(n !== null) return n;
                 }
                 return ast;
@@ -53,32 +55,32 @@ eXide.edit.XQueryUtils = (function () {
             }
         },
         
-        inRange: function(p, pos, exclusive) {
+        inRange(p, pos, exclusive) {
             if(p && p.sl <= pos.line && pos.line <= p.el) {
                 if(p.sl < pos.line && pos.line < p.el)
                     return true;
-                else if(p.sl == pos.line && pos.line < p.el)
+                else if(p.sl === pos.line && pos.line < p.el)
                     return p.sc <= pos.col;
-                else if(p.sl == pos.line && p.el === pos.line)
+                else if(p.sl === pos.line && p.el === pos.line)
                     return p.sc <= pos.col && pos.col <= p.ec + (exclusive ? 1 : 0);
                 else if(p.sl < pos.line && p.el === pos.line)
                     return pos.col <= p.ec + (exclusive ? 1 : 0);
             }
         },
         
-        samePosition: function(pos1, pos2) {
-            return pos1.sl == pos2.sl &&
-                pos1.sc == pos2.sc &&
-                pos1.el == pos2.el &&
-                pos1.ec == pos2.ec;
+        samePosition(pos1, pos2) {
+            return pos1.sl === pos2.sl &&
+                pos1.sc === pos2.sc &&
+                pos1.el === pos2.el &&
+                pos1.ec === pos2.ec;
         },
         
-        findNext: function(node, type) {
-            var children = node.getParent.children;
-            for (var i = 0; i < children.length; i++) {
-                if (children[i] == node) {
-                    for (var j = i + 1; j < children.length; j++) {
-                        if (children[j].name == type) {
+        findNext(node, type) {
+            const children = node.getParent.children;
+            for (let i = 0; i < children.length; i++) {
+                if (children[i] === node) {
+                    for (let j = i + 1; j < children.length; j++) {
+                        if (children[j].name === type) {
                             return children[j];
                         }
                     }
@@ -87,38 +89,38 @@ eXide.edit.XQueryUtils = (function () {
             return null;
         },
         
-        findChild: function(node, type) {
-            var children = node.children;
-            for (var i = 0; i < children.length; i++) {
-                if (children[i].name == type) {
+        findChild(node, type) {
+            const children = node.children;
+            for (let i = 0; i < children.length; i++) {
+                if (children[i].name === type) {
                     return children[i];
                 }
             }
             return null;
         },
         
-        findSibling: function(node, type) {
-            var children = node.getParent.children;
-            for (var i = 0; i < children.length; i++) {
-                if (children[i].name == type) {
+        findSibling(node, type) {
+            const children = node.getParent.children;
+            for (let i = 0; i < children.length; i++) {
+                if (children[i].name === type) {
                     return children[i];
                 }
             }
             return null;
         },
         
-        findSiblings: function(node, type) {
-            var children = node.getParent.children;
-            var siblings = [];
-            for (var i = 0; i < children.length; i++) {
-                if (children[i] != node && children[i].name == type) {
+        findSiblings(node, type) {
+            const children = node.getParent.children;
+            const siblings = [];
+            for (let i = 0; i < children.length; i++) {
+                if (children[i] !== node && children[i].name === type) {
                     siblings.push(children[i]);
                 }
             }
             return siblings;
         },
         
-        findAncestor: function(node, type) {
+        findAncestor(node, type) {
             if (type instanceof Array) {
                 while (node !== null) {
                     if (type.indexOf(node.name) > -1) {
@@ -128,7 +130,7 @@ eXide.edit.XQueryUtils = (function () {
                 }
             } else {
                 while (node !== null) {
-                    if (node.name == type) {
+                    if (node.name === type) {
                         return node;
                     }
                     node = node.getParent;
@@ -137,11 +139,11 @@ eXide.edit.XQueryUtils = (function () {
             return null;
         },
         
-        findVariableContext: function(node, varName) {
-            var parent = node.getParent;
+        findVariableContext(node, varName) {
+            let parent = node.getParent;
             while (parent !== null) {
                 if ((parent.name === "FLWORExpr" || parent.name === "FunctionDecl") &&
-                    eXide.edit.XQueryUtils.findVarDecl(parent, varName) !== null) {
+                    XQueryUtils.findVarDecl(parent, varName) !== null) {
                     return parent;
                 }
                 if (parent.name === "FunctionDecl") {
@@ -152,21 +154,21 @@ eXide.edit.XQueryUtils = (function () {
             return null;
         },
         
-        getValue: function(node) {
-            var val = "";
+        getValue(node) {
+            let val = "";
             if (node.value) {
                 val = node.value;
             } else {
-                for (var i = 0; i < node.children.length; i++) {
-                    val += eXide.edit.XQueryUtils.getValue(node.children[i]);
+                for (let i = 0; i < node.children.length; i++) {
+                    val += XQueryUtils.getValue(node.children[i]);
                 }
             }
             return val;
         },
         
-        findVarDecl: function(node, name) {
-            var refs = new eXide.edit.VariableReferences(name, node).getReferences();
-            for (var i = 0; i < refs.length; i++) {
+        findVarDecl(node, name) {
+            const refs = new VariableReferences(name, node).getReferences();
+            for (let i = 0; i < refs.length; i++) {
                 if (refs[i].getParent && (refs[i].getParent.name === "LetBinding") || 
                     refs[i].getParent.name === "ForBinding" || refs[i].getParent.name === "Param") {
                     return refs[i];
@@ -175,8 +177,8 @@ eXide.edit.XQueryUtils = (function () {
             return null;
         },
         
-        getPath: function(node) {
-            var parts = [ node.name ];
+        getPath(node) {
+            const parts = [ node.name ];
             node = node.getParent;
             while (node) {
                 parts.push(node.name);
@@ -187,202 +189,180 @@ eXide.edit.XQueryUtils = (function () {
     };
 }());
 
-eXide.namespace("eXide.edit.VariableReferences");
-
 /**
  * XQuery specific helper methods.
  */
-eXide.edit.VariableReferences = (function () {
-    
-    Constr = function(variable, ast) {
+export class VariableReferences extends Visitor {
+    constructor(variable, ast) {
+        super();
         this.variable = variable;
         this.references = [];
         this.visit(ast);
-    };
-    
-    eXide.util.oop.inherit(Constr, eXide.edit.Visitor);
-    
-    Constr.prototype.VarName = function(node) {
-        var name = eXide.edit.XQueryUtils.getValue(node);
-        if (name == this.variable) {
+    }
+
+    VarName(node) {
+        const name = XQueryUtils.getValue(node);
+        if (name === this.variable) {
             this.references.push(node);
         }
-    };
-    
-    Constr.prototype.Param = function(node) {
-        for (var i = 0; i < node.children.length; i++) {
+    }
+
+    Param(node) {
+        for (let i = 0; i < node.children.length; i++) {
             if (node.children[i].value === this.variable) {
                 this.references.push(node.children[i]);
             }
         }
-    };
-    
-    Constr.prototype.getReferences = function() {
-        return this.references;
-    };
-    
-    return Constr;
-}());
+    }
 
-eXide.namespace("eXide.edit.InScopeVariables");
+    getReferences() {
+        return this.references;
+    }
+}
 
 /**
  * XQuery specific helper methods.
  */
-eXide.edit.InScopeVariables = (function () {
-    
-    Constr = function(root, node) {
+export class InScopeVariables extends Visitor {
+    constructor(root, node) {
+        super();
         this.node = node;
         this.stack = [];
         this.variables = null;
         this.visit(root);
-    };
-    
-    eXide.util.oop.inherit(Constr, eXide.edit.Visitor);
-    
-    Constr.prototype.FLWORExpr = function(node) {
-        var pos = this.stack.length;
+    }
+
+    FLWORExpr(node) {
+        const pos = this.stack.length;
         this.visitChildren(node);
         this.stack.length = pos;
         return true;
-    };
-    
-    Constr.prototype.VarName = function(node) {
-        if (node == this.node) {
+    }
+
+    VarName(node) {
+        if (node === this.node) {
             this.variables = this.deepCopy(this.stack);
             return true;
         }
         if (node.getParent.name === "ForBinding" || node.getParent.name === "LetBinding") {
-            var name = eXide.edit.XQueryUtils.getValue(node);
+            const name = XQueryUtils.getValue(node);
             this.stack.push(name);
         }
-    };
-    
-    Constr.prototype.VarRef = function(node) {
-        if (node == this.node) {
+    }
+
+    VarRef(node) {
+        if (node === this.node) {
             this.variables = this.deepCopy(this.stack);
             return true;
         }
         return false;
-    };
-    
-    Constr.prototype.VarDecl = function(node) {
-        var self = this;
+    }
+
+    VarDecl(node) {
+        const self = this;
         this.visitChildren(node, {
-            VarName: function(node) {
-                var value = eXide.edit.XQueryUtils.getValue(node);
+            VarName(node) {
+                const value = XQueryUtils.getValue(node);
                 self.stack.push(value);
                 return true;
             },
-            VarValue: function(node) {
+            VarValue(node) {
                 return true; // skip
             }
         });
         return true;
-    };
-    
-    Constr.prototype.FunctionDecl = function(node) {
-        var saved = this.deepCopy(this.stack);
+    }
+
+    FunctionDecl(node) {
+        const saved = this.deepCopy(this.stack);
         this.visitChildren(node);
         this.stack = saved;
         return true;
-    };
-    
-    Constr.prototype.Param = function(node) {
-        var self = this;
+    }
+
+    Param(node) {
+        const self = this;
         this.visitChildren(node, {
-            EQName: function(node) {
+            EQName(node) {
                 self.stack.push(node.value);
             }
         });
         return true;
-    };
-    
-    Constr.prototype.deepCopy = function(arr) {
-        var copy = [];
-        for (var i = 0; i < arr.length; i++) {
+    }
+
+    deepCopy(arr) {
+        const copy = [];
+        for (let i = 0; i < arr.length; i++) {
             copy.push(arr[i]);
         }
         return copy;
-    };
-    
-    Constr.prototype.getStack = function() {
-        return this.variables;
-    };
-    
-    return Constr;
-}());
+    }
 
-eXide.namespace("eXide.edit.FunctionParameters");
+    getStack() {
+        return this.variables;
+    }
+}
 
 /**
  * XQuery specific helper methods.
  */
-eXide.edit.FunctionParameters = (function () {
-    
-    Constr = function(root) {
+export class FunctionParameters extends Visitor {
+    constructor(root) {
+        super();
         this.parameters = [];
         this.visit(root);
-    };
-    
-    eXide.util.oop.inherit(Constr, eXide.edit.Visitor);
-    
-    Constr.prototype.Argument = function(node) {
-        var name;
+    }
+
+    Argument(node) {
+        let name;
         this.visitChildren(node, {
-            VarName: function(node) {
-                name = eXide.edit.XQueryUtils.getValue(node);
+            VarName(node) {
+                name = XQueryUtils.getValue(node);
                 return false;
             }
         });
         if (name) {
             this.parameters.push(name);
         } else {
-            this.parameters.push("argument" + this.parameters.length);
+            this.parameters.push(`argument${this.parameters.length}`);
         }
         return true;
-    };
-    
-    Constr.prototype.getParameters = function() {
-        return this.parameters;
-    };
-    
-    return Constr;
-}());
+    }
 
-eXide.namespace("eXide.edit.FunctionCalls");
+    getParameters() {
+        return this.parameters;
+    }
+}
 
 /**
  * XQuery specific helper methods.
  */
-eXide.edit.FunctionCalls = (function () {
-    
-    Constr = function(funcName, arity, ast) {
+export class FunctionCalls extends Visitor {
+    constructor(funcName, arity, ast) {
+        super();
         this.name = funcName;
         this.arity = arity;
         this.references = [];
         this.declaration = null;
         this.visit(ast);
-    };
-    
-    eXide.util.oop.inherit(Constr, eXide.edit.Visitor);
-    
-    Constr.prototype.FunctionCall = function(node) {
+    }
+
+    FunctionCall(node) {
         if (node.arity !== this.arity) {
             return false;
         }
-        var name = node.children[0].value;
+        const name = node.children[0].value;
         if (name === this.name) {
             this.references.push(node.children[0]);
         }
         return false;
-    };
-    
-    Constr.prototype.FunctionDecl = function(node) {
-        var self = this;
+    }
+
+    FunctionDecl(node) {
+        const self = this;
         if (parseInt(node.arity) === this.arity) {
             this.visitChildren(node, {
-                EQName: function(node) {
+                EQName(node) {
                     if (node.value === self.name) {
                         self.declaration = node;
                         return true;
@@ -391,75 +371,77 @@ eXide.edit.FunctionCalls = (function () {
             });
         }
         return false;
-    };
-    
-    Constr.prototype.getReferences = function() {
-        return this.references;
-    };
-    
-    return Constr;
-}());
+    }
 
-eXide.edit.ModuleInfo = (function () {
-    
-    Constr = function(ast) {
+    getReferences() {
+        return this.references;
+    }
+}
+
+export class ModuleInfo extends Visitor {
+    constructor(ast) {
+        super();
         this.modulePrefix = null;
         this.moduleNamespace = null;
         this.annotations = {};
         this.functions = [];
         this.prolog = null;
         this.visit(ast);
-    };
+    }
 
-    eXide.util.oop.inherit(Constr, eXide.edit.Visitor);
-
-    Constr.prototype.isModule = function() {
+    isModule() {
         return this.moduleNamespace !== null;
-    };
+    }
 
-    Constr.prototype.hasTests = function() {
-        for (var anno in this.annotations) {
-            if (/test\:/.test(anno)) {
+    hasTests() {
+        for (const anno in this.annotations) {
+            if (/test:/.test(anno)) {
                 return true;
             }
         }
         return false;
-    };
+    }
 
-    Constr.prototype.Prolog = function(prolog) {
+    Prolog(prolog) {
         this.prolog = prolog;
-    };
+    }
 
-    Constr.prototype.FunctionDecl = function(node) {
+    FunctionDecl(node) {
         this.functions.push(node);
-    };
+    }
 
-    Constr.prototype.ModuleDecl = function(node) {
-        var self = this;
+    ModuleDecl(node) {
+        const self = this;
         this.visitChildren(node, {
-            NCName: function(node) {
-                self.modulePrefix = eXide.edit.XQueryUtils.getValue(node);
+            NCName(node) {
+                self.modulePrefix = XQueryUtils.getValue(node);
                 return false;
             },
 
-            URILiteral: function(node) {
+            URILiteral(node) {
                 self.moduleNamespace = node.value;
                 return false;
             }
         });
         return false;
-    };
-    
-    Constr.prototype.Annotation = function(node) {
-        var self = this;
+    }
+
+    Annotation(node) {
+        const self = this;
         this.visitChildren(node, {
-            EQName: function(node) {
+            EQName(node) {
                 self.annotations[node.value] = 1;
                 return false;
             }
         });
         return false;
-    };
-    
-    return Constr;
-}());
+    }
+}
+
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.edit").XQueryUtils = XQueryUtils;
+namespace("eXide.edit").VariableReferences = VariableReferences;
+namespace("eXide.edit").InScopeVariables = InScopeVariables;
+namespace("eXide.edit").FunctionParameters = FunctionParameters;
+namespace("eXide.edit").FunctionCalls = FunctionCalls;
+namespace("eXide.edit").ModuleInfo = ModuleInfo;

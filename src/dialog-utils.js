@@ -17,40 +17,48 @@
  * { click: fn, destructive: true } (red primary; Cancel gets focus instead) or
  * { click: fn, separate: true } (pushed to the far left, away from the others).
  */
-eXide.namespace("eXide.util.DialogManager");
 
-eXide.util.DialogManager = (function() {
+import { namespace } from "./namespace.js";
+
+export const DialogManager = (function() {
 
     // Stack of open non-modal dialog controllers (most recent on top)
-    var openStack = [];
+    const openStack = [];
 
-    // Single document-level Escape handler for all non-modal dialogs.
-    // Skip if a modal <dialog> (e.g. QuickPicker, confirm) is open on top —
-    // those handle Escape themselves via the native cancel event.
-    document.addEventListener("keydown", function(e) {
-        if (e.key === "Escape" && openStack.length > 0) {
-            var topModal = document.querySelector("dialog[open]");
-            if (topModal) return; // let the modal handle it
-            e.preventDefault();
-            openStack[openStack.length - 1].close();
-        }
-    });
+    // Single document-level Escape handler for all non-modal dialogs, installed
+    // with the first dialog (not on import). Skip if a modal <dialog> (e.g.
+    // QuickPicker, confirm) is open on top — those handle Escape themselves via
+    // the native cancel event.
+    let escapeHandlerInstalled = false;
+    function installEscapeHandler() {
+        if (escapeHandlerInstalled) return;
+        escapeHandlerInstalled = true;
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && openStack.length > 0) {
+                const topModal = document.querySelector("dialog[open]");
+                if (topModal) return; // let the modal handle it
+                e.preventDefault();
+                openStack[openStack.length - 1].close();
+            }
+        });
+    }
 
     function create(contentEl, options) {
+        installEscapeHandler();
         options = options || {};
-        var el = typeof contentEl === "string" ? document.querySelector(contentEl) : contentEl;
+        const el = typeof contentEl === "string" ? document.querySelector(contentEl) : contentEl;
         if (!el) {
             console.warn("DialogManager.create: element not found", contentEl);
-            return { dialog: document.createElement("dialog"), content: document.createElement("div"), open: function(){}, close: function(){}, setTitle: function(){}, setButtons: function(){} };
+            return { dialog: document.createElement("dialog"), content: document.createElement("div"), open(){}, close(){}, setTitle(){}, setButtons(){} };
         }
 
-        var isModal = options.modal !== false;
+        const isModal = options.modal !== false;
         // Use <dialog> for modal, <div> for non-modal (avoids top-layer stacking issues)
-        var dialog = document.createElement(isModal ? "dialog" : "div");
+        const dialog = document.createElement(isModal ? "dialog" : "div");
         dialog.className = "eXide-dialog";
-        if (options.width) dialog.style.width = options.width + "px";
+        if (options.width) dialog.style.width = `${options.width}px`;
         if (options.height) {
-            dialog.style.height = options.height + "px";
+            dialog.style.height = `${options.height}px`;
             dialog.style.flexDirection = "column";
         }
         if (isModal) {
@@ -61,13 +69,13 @@ eXide.util.DialogManager = (function() {
         }
 
         // Title bar
-        var titleBar = document.createElement("div");
+        const titleBar = document.createElement("div");
         titleBar.className = "eXide-dialog-titlebar";
-        var titleSpan = document.createElement("span");
+        const titleSpan = document.createElement("span");
         titleSpan.className = "eXide-dialog-title";
         titleSpan.textContent = options.title || "";
         titleBar.appendChild(titleSpan);
-        var closeBtn = document.createElement("button");
+        const closeBtn = document.createElement("button");
         closeBtn.className = "eXide-dialog-close";
         closeBtn.textContent = "\u2715";
         closeBtn.type = "button";
@@ -75,41 +83,41 @@ eXide.util.DialogManager = (function() {
         dialog.appendChild(titleBar);
 
         // Drag state (declared here so open() can reset it)
-        var dragResolved = false;
+        let dragResolved = false;
 
         // Drag support via title bar
         if (options.draggable !== false) {
             titleBar.style.cursor = "move";
-            var dragState = null;
-            titleBar.addEventListener("mousedown", function(e) {
+            let dragState = null;
+            titleBar.addEventListener("mousedown", (e) => {
                 if (e.target === closeBtn) return;
                 e.preventDefault();
                 // On first drag, resolve CSS centering to fixed pixel position.
                 // Modal <dialog> uses UA inset:0/margin:auto in the top layer;
                 // non-modal <div> uses top:50%/left:50%/transform.
                 if (!dragResolved) {
-                    var rect = dialog.getBoundingClientRect();
+                    const rect = dialog.getBoundingClientRect();
                     if (isModal) {
                         // Top-layer: position relative to viewport
                         dialog.style.inset = "auto";
                         dialog.style.margin = "0";
-                        dialog.style.left = rect.left + "px";
-                        dialog.style.top = rect.top + "px";
+                        dialog.style.left = `${rect.left}px`;
+                        dialog.style.top = `${rect.top}px`;
                     } else {
-                        var parentRect = (dialog.offsetParent || document.body).getBoundingClientRect();
+                        const parentRect = (dialog.offsetParent || document.body).getBoundingClientRect();
                         dialog.style.transform = "none";
-                        dialog.style.left = (rect.left - parentRect.left) + "px";
-                        dialog.style.top = (rect.top - parentRect.top) + "px";
+                        dialog.style.left = `${rect.left - parentRect.left}px`;
+                        dialog.style.top = `${rect.top - parentRect.top}px`;
                     }
                     dragResolved = true;
                 }
-                var left = parseInt(dialog.style.left, 10) || 0;
-                var top = parseInt(dialog.style.top, 10) || 0;
+                const left = parseInt(dialog.style.left, 10) || 0;
+                const top = parseInt(dialog.style.top, 10) || 0;
                 dragState = { startX: e.clientX, startY: e.clientY, origLeft: left, origTop: top };
                 function onMove(e) {
                     if (!dragState) return;
-                    dialog.style.left = (dragState.origLeft + e.clientX - dragState.startX) + "px";
-                    dialog.style.top = (dragState.origTop + e.clientY - dragState.startY) + "px";
+                    dialog.style.left = `${dragState.origLeft + e.clientX - dragState.startX}px`;
+                    dialog.style.top = `${dragState.origTop + e.clientY - dragState.startY}px`;
                 }
                 function onUp() {
                     dragState = null;
@@ -122,7 +130,7 @@ eXide.util.DialogManager = (function() {
         }
 
         // Content wrapper
-        var content = document.createElement("div");
+        const content = document.createElement("div");
         content.className = "eXide-dialog-content";
         if (options.height) content.style.flex = "1";
         if (el.parentNode) {
@@ -133,18 +141,18 @@ eXide.util.DialogManager = (function() {
         dialog.appendChild(content);
 
         // Button bar
-        var buttonBar = document.createElement("div");
+        const buttonBar = document.createElement("div");
         buttonBar.className = "eXide-dialog-buttons";
         dialog.appendChild(buttonBar);
 
         // Append to specified container or body
-        var appendTo = options.appendTo ? document.querySelector(options.appendTo) : document.body;
+        const appendTo = options.appendTo ? document.querySelector(options.appendTo) : document.body;
         appendTo.appendChild(dialog);
 
-        var controller = {
-            dialog: dialog,
+        const controller = {
+            dialog,
             content: el,
-            open: function() {
+            open() {
                 // The same content element may be wrapped by more than one dialog
                 // (e.g. resource properties, from both the DB manager and the
                 // sidebar tree); take it back if another wrapper holds it.
@@ -167,8 +175,8 @@ eXide.util.DialogManager = (function() {
                     // Focus the primary action (the last button) so Enter does what the
                     // highlighted button says. A destructive primary is not focused:
                     // focus falls back to the first button (the safe choice) instead.
-                    var buttons = buttonBar.querySelectorAll("button");
-                    var primaryBtn = buttons[buttons.length - 1];
+                    const buttons = buttonBar.querySelectorAll("button");
+                    let primaryBtn = buttons[buttons.length - 1];
                     if (primaryBtn && primaryBtn.classList.contains("destructive")) {
                         primaryBtn = buttons[0];
                     }
@@ -179,34 +187,34 @@ eXide.util.DialogManager = (function() {
                     openStack.push(controller);
                 }
             },
-            close: function() {
+            close() {
                 if (isModal) {
                     if (dialog.hasAttribute("open")) dialog.close();
                     dialog.style.display = "";
                 } else {
                     dialog.style.display = "none";
                     dialog.removeAttribute("open");
-                    var idx = openStack.indexOf(controller);
+                    const idx = openStack.indexOf(controller);
                     if (idx !== -1) openStack.splice(idx, 1);
                     dialog.dispatchEvent(new Event("close"));
                 }
             },
-            setTitle: function(title) {
+            setTitle(title) {
                 titleSpan.textContent = title || "";
             },
-            setButtons: function(buttons) {
+            setButtons(buttons) {
                 buttonBar.innerHTML = "";
                 if (!buttons) return;
-                for (var label in buttons) {
-                    if (buttons.hasOwnProperty(label)) {
+                for (const label in buttons) {
+                    if (Object.hasOwn(buttons, label)) {
                         (function(spec) {
-                            var fn = typeof spec === "function" ? spec : spec.click;
-                            var btn = document.createElement("button");
+                            const fn = typeof spec === "function" ? spec : spec.click;
+                            const btn = document.createElement("button");
                             btn.type = "button";
                             btn.textContent = label;
                             if (spec.destructive) btn.classList.add("destructive");
                             if (spec.separate) btn.classList.add("separate");
-                            btn.addEventListener("click", function() {
+                            btn.addEventListener("click", () => {
                                 fn.call(controller);
                             });
                             buttonBar.appendChild(btn);
@@ -222,13 +230,13 @@ eXide.util.DialogManager = (function() {
         }
 
         // Close button
-        closeBtn.addEventListener("click", function() {
+        closeBtn.addEventListener("click", () => {
             controller.close();
         });
 
         // ESC key closes
         if (isModal) {
-            dialog.addEventListener("cancel", function(e) {
+            dialog.addEventListener("cancel", (e) => {
                 e.preventDefault();
                 controller.close();
             });
@@ -239,6 +247,9 @@ eXide.util.DialogManager = (function() {
     }
 
     return {
-        create: create
+        create
     };
 }());
+
+// Register on the global `eXide` object (see namespace.js)
+namespace("eXide.util").DialogManager = DialogManager;
