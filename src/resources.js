@@ -374,7 +374,7 @@ eXide.browse.ResourceBrowser = (function () {
             var part = parts[i];
             if (part && part.length > 0) {
                 path += part + "/";
-                var a = $('<a href="#">').append(part);
+                var a = $('<a href="#">').text(part);
                 a.data("collection", path);
                 span.append(a).append("/");
                 a.click(function(ev) {
@@ -465,7 +465,7 @@ eXide.browse.ResourceBrowser = (function () {
 
 	Constr.prototype.deleteCollection = function () {
 		var $this = this;
-		eXide.util.Dialog.input("Confirm Deletion", "Are you sure you want to delete collection " + $this.selected + "?",
+		eXide.util.Dialog.input("Confirm Deletion", "Are you sure you want to delete collection " + eXide.util.escapeHtml($this.selected) + "?",
 			function () {
 			    $("#eXide-browse-spinner").show();
 				$.getJSON("modules/collections.xq", {
@@ -628,7 +628,7 @@ eXide.browse.Upload = (function () {
                     if (count == 200) {
                         $('<tr><td colspan="3">Only 200 files are shown. More follow...</td></tr>').appendTo(data.context);
                     } else if (count < 200) {
-                        node = $('<tr data-name="' + path + '"/>');
+                        node = $('<tr/>').attr('data-name', path);
                         node.append($('<td/>').text(file.name));
                         node.append($('<td/>').text(file.size));
                         node.append($('<td class="file_upload_progress"><div class="ui-progressbar-value" style="width: 0%;"></div></td>'));

@@ -123,14 +123,17 @@ eXide.util.Menubar = (function() {
     
     Constr.prototype.add = function(menu, label, title, index, onclick) {
         var $this = this;
-        var shortcut = "";
-        if (index < 10) {
-            shortcut = "<span class=\"shortcut\">" + eXide.edit.commands.getShortcut("gotoTab" + index) + "</span>";
-        }
         var menu = $(this.container).find("ul li[title=\"" + menu + "\"]");
         var ul = menu.find("ul");
-        ul.append($("<li><a href=\"#\" title=\"" + title + "\">" + label + shortcut + "</a></li>"));
-        var item = ul.find("li:last-child a");
+        // label and title are the name and path of a document, which its author
+        // chooses: they must never be parsed as HTML
+        var item = $("<a href=\"#\"></a>").attr("title", title).text(label);
+        if (index < 10) {
+            $("<span class=\"shortcut\"></span>")
+                .text(eXide.edit.commands.getShortcut("gotoTab" + index) || "")
+                .appendTo(item);
+        }
+        ul.append($("<li></li>").append(item));
         item.click(function(ev) {
             ev.preventDefault();
             ul.fadeOut(100);

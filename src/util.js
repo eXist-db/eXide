@@ -46,6 +46,8 @@ eXide.namespace("eXide.util");
  */
 eXide.util = (function () {
 
+	var HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+
 	var stack_bottomright = {"dir1": "up", "dir2": "left", "firstpos1": 15, "firstpos2": 15};
 	
     var selection = null;
@@ -53,10 +55,25 @@ eXide.util = (function () {
     $(document).ready(function() {
     	$.pnotify.defaults.history = false;
         $.pnotify.defaults.styling = "jqueryui";
+        // notifications are plain text: they repeat names of documents and errors from the server
+        $.pnotify.defaults.title_escape = true;
+        $.pnotify.defaults.text_escape = true;
     });
     
 	return {
 		
+		/**
+		 * Escape a value for use in HTML, as text or inside a quoted attribute.
+		 * Needed for everything a user can choose, like the names and paths of
+		 * documents and collections.
+		 *
+		 * @param {*} value null and undefined become the empty string
+		 */
+		escapeHtml: function (value) {
+			return (value === null || value === undefined ? "" : String(value))
+				.replace(/[&<>"']/g, function (c) { return HTML_ESCAPES[c]; });
+		},
+
 		/**
 		 * Check if browser supports HTML5 local storage
 		 */
@@ -242,26 +259,29 @@ eXide.util.Dialog = (function () {
 	
 	return {
 		
+		/** Show a message. It is plain text: errors from the server may repeat the name of a document. */
 		message: function (title, msg) {
 		    if (msg == null) {
 			msg = "";
 		    }
 			messageDialog.dialog("option", "title", title);
-			$("#eXide-dialog-message-body").html(msg);
+			$("#eXide-dialog-message-body").text(msg);
 			$("#eXide-dialog-message-icon").attr("src", infoIcon);
 			messageDialog.dialog("open");
 		},
 		
+		/** Like message, with a warning icon. */
 		warning: function (title, msg) {
 		    if (msg == null) {
 		    	msg = "";
 		    }
 			messageDialog.dialog("option", "title", title);
-			$("#eXide-dialog-message-body").html(msg);
+			$("#eXide-dialog-message-body").text(msg);
 			$("#eXide-dialog-message-icon").attr("src", warnIcon);
 			messageDialog.dialog("open");
 		},
 		
+		/** Ask for confirmation or a value. msg is HTML: pass names and paths through eXide.util.escapeHtml. */
 		input: function (title, msg, okCallback) {
 			callback = okCallback;
 			inputDialog.dialog("option", "title", title);

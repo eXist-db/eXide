@@ -525,7 +525,7 @@ eXide.edit.XQueryModeHelper = (function () {
                     popupItems.push({
                         type: "template",
                         label: [data[i].prefix, data[i].uri],
-                        tooltip: data[i].at,
+                        tooltip: eXide.util.escapeHtml(data[i].at),
                         template: template
                     });
                 }
