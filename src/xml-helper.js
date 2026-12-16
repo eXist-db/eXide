@@ -160,7 +160,7 @@ eXide.edit.XMLModeHelper = (function () {
         if (/.*\.xconf$/.test(doc.getName())) {
             var collection = doc.getBasePath();
             eXide.util.Dialog.input("Apply Configuration?", "You have saved a collection configuration file. Would you like to " +
-                "apply it to collection " + collection.replace(/^\/db\/system\/config/, "") + " now?", function() {
+                "apply it to collection " + eXide.util.escapeHtml(collection.replace(/^\/db\/system\/config/, "")) + " now?", function() {
                     eXide.util.message("Apply configuration and reindex...");
                     $.ajax({
                         type: "POST",

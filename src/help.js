@@ -100,8 +100,7 @@ eXide.util.Help = (function () {
 					if (xhr.status == 404) {
 						eXide.util.error("Failed to open help texts.");
 					} else {
-						eXide.util.Dialog.warning("Deployment Error", "<p>An error has been reported by the database:</p>" +
-							"<p>" + xhr.responseText + "</p>");
+						eXide.util.Dialog.warning("Deployment Error", "An error has been reported by the database: " + xhr.responseText);
 					}
                     helpDialog.dialog("close");
 				}
