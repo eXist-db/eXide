@@ -52,7 +52,6 @@ describe('query execution with the default configuration', function () {
 
     it('refuses a query of guest', function () {
         cy.setConf(true, true)
-        Cypress.session.clearAllSavedSessions()
         cy.clearCookies()
         run().then((res) => {
             expect(res.status).not.to.eq(200)
