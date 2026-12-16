@@ -12,6 +12,13 @@
     <finish/>
     <permissions xmlns:repo="http://exist-db.org/xquery/repo" user="eXide" group="eXide" mode="0775"/>
     <changelog>
+        <change version="3.5.6">
+            <ul xmlns="http://www.w3.org/1999/xhtml">
+                <li>Security: running a query requires a login - <a href="https://github.com/eXist-db/eXide/security/advisories/GHSA-v9p5-cg6v-p2j3">GHSA-v9p5-cg6v-p2j3</a></li>
+                <li>Security: the eXide account is created without a password - <a href="https://github.com/eXist-db/eXide/security/advisories/GHSA-9fq3-494r-355r">GHSA-9fq3-494r-355r</a></li>
+                <li>Security: names of documents and collections are shown as text - <a href="https://github.com/eXist-db/eXide/security/advisories/GHSA-53m5-6vmw-hw8g">GHSA-53m5-6vmw-hw8g</a></li>
+            </ul>
+        </change>
         <change version="3.5.5">
             <ul xmlns="http://www.w3.org/1999/xhtml">
                 <li>Fixed: update collection.xconf schema to support Lucene 10 settings - <a href="https://github.com/eXist-db/eXide/pull/784">#784</a></li>
