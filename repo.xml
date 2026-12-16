@@ -10,7 +10,7 @@
     <target>eXide</target>
     <prepare>pre-install.xq</prepare>
     <finish/>
-    <permissions xmlns:repo="http://exist-db.org/xquery/repo" password="eXide" user="eXide" group="eXide" mode="0775"/>
+    <permissions xmlns:repo="http://exist-db.org/xquery/repo" user="eXide" group="eXide" mode="0775"/>
     <changelog>
         <change version="3.5.5">
             <ul xmlns="http://www.w3.org/1999/xhtml">

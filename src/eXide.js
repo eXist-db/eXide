@@ -515,8 +515,14 @@ eXide.app = (function(util) {
 				currentOffset = 1;
             }
 
-            if (!(eXide.configuration.allowExecution || app.login.isAdmin)) {
-                util.error("You are not allowed to execute XQuery code.");
+            // the server decides (controller.xq); this only spares the request
+            var isAdmin = !!(app.login && app.login.isAdmin);
+            var loggedIn = !!(app.login && app.login.user !== "guest");
+            var mayExecute = isAdmin || (eXide.configuration.allowExecution && loggedIn);
+            if (!mayExecute) {
+                util.error(loggedIn
+                    ? "You are not allowed to execute XQuery code."
+                    : "Log in to execute XQuery code.");
                 return;
             }
             switch (editor.getActiveDocument().getSyntax()) {
