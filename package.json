@@ -55,7 +55,7 @@
 		"esbuild": "^0.28.2",
 		"eslint": "^10.15.0",
 		"glob-stream": "^8.0.4",
-		"globals": "^17.14.0",
+		"globals": "^17.15.1",
 		"husky": "^9.1.7",
 		"request": "^2.88.2",
 		"semantic-release": "^25.0.3",
